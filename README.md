@@ -4,7 +4,28 @@
 
 Fly from the lake, cross the viaduct, skim the four long tables and slip through the open arch above the high table. The opening flight takes about 48 seconds and finishes over the Quidditch pitch. Touch the scene or press a key at any point to take over.
 
-[Compare seven lighting changes and see the moving landing](review/campus.html) · [Performance](#school-life-and-performance) · [Earlier room bakes](review/rooms.html)
+[Compare the robe and castle](review/clarity.html) · [Lighting and moving landing](review/campus.html) · [Performance](#flight-detail) · [Earlier room bakes](review/rooms.html)
+
+## 4K gameplay trailer
+
+The 71-second **Hogwarts-First-Flight-Quidditch-4K.mp4** combines two player recordings with new full-window Chrome captures of the Great Hall, the mount switch and a winning House match. The HUD, score and steering assist come from the running game. The additional Chrome shots use scripted mouse and keyboard input, with a pointer, click ring and pressed-key highlight added during recording. The original screen recordings are cropped and scaled to the 3840 × 2160 master. The silver Hippogriff replaces frames 782–1066 of the previous gameplay cut, including the HUD sequence, the lake flyby and the return toward the clock tower. The [new match cut](tools/trailer/README.md#replace-the-quidditch-match) replaces frames 1353–2012 of the Silverwing master. The soundtrack and other shots carry over without re-encoding. The movies stay local.
+
+The original 54-second local movie, `Hogwarts-First-Flight-4K.mp4`, stays out of Git and the web download. The [trailer tools](tools/trailer/) run the game at fixed time steps. The edit combines the live chase camera, a first-person pursuit, custom tracking shots and the game's replay of a completed match. The lake approach, viaduct and Hall are sped up. The score and sound effects come from the game.
+
+## Hippogriff
+
+![The silver Hippogriff and Harry over the lake, 30.37 seconds into the gameplay edit](review/hippogriff.jpg)
+
+[Start in the saddle](http://127.0.0.1:4638/?hippogriff) or press **V** over open ground. The three supplied reference stills informed the silver-grey coat, hooked bill, dark-tipped wings, forefeet and mottled throat. The feather patterns, flight pose and proportions are interpretations. The [Blender source](art/Hippogriff.blend) has nine editable mesh objects, a Cycles material and a study camera. The [runtime](src/hippogriff.js) animates the model in a single indexed draw using the existing flight physics. Its six wing stations drive the stroke, with speed-dependent flex and flutter toward the tips. Fine markings are evaluated before deformation to keep them attached to the feathers.
+
+Regenerate the source and packed mesh together with Blender 5.2. The game loads only the 852,307-byte mesh (129,081 vertices, 190,240 triangles). The web build omits the Blender file.
+
+```sh
+out=$(mktemp -d)
+blender -b -t 6 --factory-startup --python-exit-code 1 -P tools/build_hippogriff.py -- "$out"
+cp "$out/Hippogriff.blend" art/
+cp "$out/hippogriff.bin" assets/
+```
 
 ## Play locally
 
@@ -31,15 +52,30 @@ Audio starts automatically when allowed by the [browser](https://developer.chrom
 
 Let go to level out and coast. For a fast dive, pitch down while moving forward. The vertical controls let you hover up the centre of the stairwell. In solo practice, keep flying toward the winged ball to catch it. Track helps steer while you work the throttle. The timer starts when you fly and your best time stays in local browser storage.
 
+## Flying into obstacles
+
+Open the [head-on approach](http://127.0.0.1:4638/?impact=wall) or [glancing approach](http://127.0.0.1:4638/?impact=glance). Both start hovering outside the Great Hall. Hold **W** or **Fly** through contact. Release to coast, brake to back out, or turn away. **R** restores the normal opening.
+
+The [collision grid](src/solid.js) reports the point, outward normal and material under the broom or rider. The [impact solver](src/impact.js) applies restitution to closing speed and limits friction by the normal impulse. A hit away from the saddle also turns the broom. Harry braces, his robe bunches up, and the camera coasts forward within its usual clearance limits. The rider stays mounted. The surface coefficients are tuned estimates. The lake uses the existing minimum flight height and spray, with no underwater simulation.
+
+The impact sound comes from six trimmed Sound effects in one 48 KB file. Head-on hits layer a wooden knock and a low thud. A fast slide adds a dry scrape, timber rattles, and water splashes. Contact speed sets the volume. The impact event plays once, even when several collision shapes touch the same wall.
+
+In Chrome, holding forward on those two runs gave a rebound from 86 km/h to 20 km/h backwards and a slide from 85 km/h to 64 km/h respectively. Both runs registered one impact and zero camera intersections on desktop and in touch emulation. The [regression tests](tools/impacts.mjs) include straight impacts at 24, 30, 60, 120 and 144 Hz, plus seam, corner, friction, lift and recovery checks.
+
 ## Quidditch
 
 [Open a house match](http://127.0.0.1:4638/?quidditch) or press **J** anywhere. Hold **W** or **Fly** to start. You play Gryffindor’s Seeker against Vesper in green. The golden ring marks the Snitch and turns into an arrow when it leaves the screen. Steering assist starts on. You control the throttle and can steer through a turn, boost with **B**, or press **T** to take full control. Use **C** to switch cameras. The original route from the lake still ends in solo practice.
 
-![The first-person view from the broom at the start of a house match](Quidditch.jpg)
+[![Avery receives the worn leather Quaffle](review/quaffle.jpg)](review/quaffle.jpg)
+
+[Snitch replay](review/snitch.jpg) · [First-person catch](review/first-person-catch.jpg) · [Match start](Quidditch.jpg)
+
+The supplied references guided the four recessed grips and scuffed reddish-brown leather, the engraved gold shell and the hinged wings with individual metal vanes. The [materials](src/matchBalls.js) are procedural. The [supporting players](src/teamFaces.js) have original faces with sculpted profiles, separate eyelids, shaded irises and swept hair.
 
 - **Two teams of seven.** [Thirteen simulated riders](src/squad.js) share a single draw for their bodies, brooms, equipment and moving robes per scene pass. Each team fields three Chasers, two Beaters, a Keeper and a Seeker. Chasers choose passing lanes, intercept and shoot at the six hoop centres. Keepers move to block. Beaters return two Bludgers, whose impacts temporarily slow Chasers. A goal scores 10.
 - **Rider motion.** The [broom and saddle](src/broom.js) share a curved shaft profile with the grips. The seat supports the hips and the stirrups support the boots. For the thirteen simulated players, lateral acceleration sets the bank angle. Damped springs model how their torsos lean through a turn or under braking. A two-link arm solver keeps the supporting hand planted while the other reaches. Each frame uploads the rigid joint transforms in one small texture. After a [winning catch](Seeker.jpg) Vesper coasts under drag and levels out. These are constrained poses with simplified flight dynamics.
 - **The chase.** The [simulation](src/quidditch.js) runs in fixed 1/120-second steps. Both Seekers influence the Snitch’s escape direction. Its bursts weaken as play goes on. The closest eligible Seeker within 1.9 m wins the catch. A short assisted reach brings the ball into the glove, awards 150 and ends play. The higher score wins. Flying far outside the pitch returns you to free flight.
+- **Hand contact.** The Quaffle leaves and arrives at the animated wrist. Its orientation follows the supporting palm while held. A [contact constraint](src/ballContact.js) keeps both spheres outside the pad and fingers as they close. Wrist recoil depends on incoming speed. The reach is assisted and the grip uses an enclosing sphere for each shell. Wing movement is animated. The [contact test](tools/ball-contact.mjs) measures the closest point on the triangles through 65 grip poses per ball and checks passes and holds across 100 seeds.
 - **First person.** The [gloves and sleeves](src/gauntlets.js) use the rider’s lighting and material shader. Wrist, finger and cuff joints follow speed, bank and the catch. Third person uses the original rider’s two-link arm solver. The [flight reference](https://latent-space-programming.github.io/#quidditch) inspired the viewpoint. The game renders locally from 3D geometry.
 - **Replay.** A [512-sample buffer](src/replay.js) keeps rider poses, ball positions and scores in memory. Replay interpolates up to the last 6.5 seconds of this match and slows the catch. Camera angles, cloth, trails and the closing hand are generated during playback. The simulation stays stopped. Starting a new match or leaving clears the replay.
 
@@ -79,6 +115,40 @@ Run `npm run build` to create `dist/`. Upload its contents to a static host supp
 
 Phones default to [Lite](http://127.0.0.1:4640/?quality=lite). Switch graphics in the controls dialog or use [Full](http://127.0.0.1:4640/?quality=full). Changing modes restarts the flight. Lite reduces render resolution, mirror size, shadow atlas size and texture detail. The two texture sets come from the same source images. Regular play downloads only one set.
 
+## Flight detail
+
+[Drag the divider on five matched views](http://127.0.0.1:4638/review/clarity.html) with `npm start`, or open the [local gallery](review/clarity.html). Each pair shows the same 864 × 624 device-pixel crop. The game ran in Chrome at 1440 × 900 with a 2× device pixel ratio. The camera moved closer for the courtyard view in both versions. The comparison PNGs stay outside the hosted game.
+
+The previous renderer expanded a 1302 × 814 image into a 1574 × 984 canvas on that screen. The browser then scaled it again. Full mode now renders the castle, rider and broom together at 2880 × 1800. That gives the scene **4.89 times as many pixels**. On 1× displays the renderer can sample a 2 × 2 block per display pixel. It limits Full to 5.6 million scene pixels and Lite to 980,000. The game can lower the resolution under sustained load and restore it as performance recovers.
+
+- [Finishing pass](src/finish.js) filters along high-contrast edges and keeps glow off the red wool. Fog, ambient occlusion and soft light run at lower resolutions. A cubic filter reconstructs the image when the game needs a smaller render target.
+- [Robe](src/rider.js) uses an 80 × 48 cloth grid, raised gold lettering, a stitched hem and a [woven texture](src/quidditchKit.js) that filters distant threads. The same lanterns and sun shadow maps light Harry and the masonry. The kit changes use the existing geometry and reference photos with no new download for fabric.
+
+To reproduce, serve a build with `npm run preview` and use installed Chrome with Playwright. The captures use a fixed simulation step. The profile runs the game in real time.
+
+```sh
+CROPS=1 node tools/clarity.mjs /tmp/flight-crops
+GAME_URL=http://127.0.0.1:4640/ DPR=2 ONLY=desktop node tools/profile.mjs /tmp/flight-retina
+```
+
+### Matched Retina flight against 2aa1ab5
+
+Chrome 159 on an Apple M5 with ANGLE Metal, fresh browser contexts, no CPU throttling. Both builds completed the lake-to-pitch route without contact and won the match. FPS uses browser frame timestamps before simulation clamping.
+
+| Measure | Merged game | Flight detail |
+| --- | ---: | ---: |
+| Initial scene pixels | 1302 × 814 | 2880 × 1800 |
+| Initial download | 13.870 MB | 13.877 MB |
+| Time to first frame | 3.35 s | 1.74 s |
+| Opening | 60 FPS | 60.0 FPS |
+| Great Hall | 60 FPS | 60.0 FPS |
+| Full flight | 60 FPS | 60.0 FPS |
+| Worst flight frame | 16.8 ms | 16.8 ms |
+| Full match | 60 FPS | 60.0 FPS |
+| Worst match frame | 16.8 ms | 16.8 ms |
+
+The final aerial check measured **113–221 draw calls and 60.0 FPS** over 240 frames. These are single runs. During tuning, repeated high-resolution flights averaged 55.6–60 FPS and matches averaged 58.1–60 FPS. One 367 ms match stall triggered a resolution drop. The final controller limits the influence of isolated stalls and retains more detail on high-density displays. Under sustained load the tested Retina viewport can step down to 2116 × 1322 and 1662 × 1039. Frame rate, sharpness and load time vary with device and system load.
+
 ## School life and performance
 
 [See the seven before and after pairs](http://127.0.0.1:4638/review/campus.html) with `npm start`. The slider changes only the baked contribution at each fixed camera position.
@@ -91,7 +161,7 @@ Phones default to [Lite](http://127.0.0.1:4640/?quality=lite). Switch graphics i
 
 Installed Chrome 159 on an Apple M5 with ANGLE Metal, 1440 × 900, fresh browser contexts and a 6× CPU slowdown. Both runs used the same GPU. The route lasted 48.23 seconds and made zero contacts. MB counts encoded response bodies in decimal units. These are individual runs, so small changes in load time may be noise.
 
-| Measure | 7142a14 | This build |
+| Measure | 7142a14 | 00418f4 |
 | --- | ---: | ---: |
 | Ready | 8.87 s | 8.76 s |
 | Initial download | 13.82 MB | 13.87 MB |
@@ -238,7 +308,7 @@ The starting point was the [original procedural castle](https://github.com/diego
 - [Door cutting](src/apertures.js) clips the existing triangles and interpolates their attributes before the new [galleries](src/galleries.js) and rooms are built. The renderer and [collision system](src/solid.js) consume the same openings. A sparse grid indexes 1,311,290 solid faces including pine trunks. Short substeps sweep the rider, broom and mount, and retract the camera against masonry. [Clearance checks](src/flightClearance.js) gather the robe near stone and limit wings across a full beat. These are approximations. Fine folds and feathers can still graze edges. Students, leaves and small ornaments allow overlap.
 - [Flight](src/flight.js) combines pitch-dependent acceleration, drag, banking and separate camera damping. The [Hippogriff](src/hippogriff.js) turns more slowly, glides, lifts on the downstroke and tests the space on each side before extending its wings.
 - [177 students](src/school.js) eat, study, talk and walk according to their schedules. Nearby students test their view of the rider before turning their heads. [Joint transforms](src/scholars.js) animate groups on the GPU. The [pitch](src/pitch.js) batches spectators and pennants, with [solo and competitive play](src/snitch.js).
-- [Web Audio](src/sound.js) mixes six local recordings generated for this project with Sound. The original score, *On a Rising Thermal*, uses harp, flute, horn and strings. Wind responds to speed, the hall and stands fade with position, and goals swell the crowd, and wingbeats and catches trigger individual cues. No film music is used.
+- [Web Audio](src/sound.js) mixes the six original tracks and a bank of impact sounds made for this project with Sound. The original score, *On a Rising Thermal*, uses harp, flute, horn and strings. Wind responds to speed, the hall and stands fade with position, and goals swell the crowd, and wingbeats and catches trigger individual cues. No film music is used.
 
 ## What the plans establish
 

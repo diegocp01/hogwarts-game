@@ -5,6 +5,11 @@ export function nave(u,h,v=0,s=30){
  const [x,z]=locate(u,v)
  return [x,h,z,s]
 }
+// Reproducible manual approaches to the outside of the Great Hall.
+export const impactRuns=new Map([
+ ['wall',[nave(50,23,80),nave(50,23,60)]],
+ ['glance',[nave(58,23,52),nave(24,23,32)]]
+])
 export const arrival=[
  [1730,-86,1360,87],[1570,-103,1180,107],[1420,-75,977,110],
  [1317,-12,805,105],[1218,26,651,92],nave(385,18,0,69),nave(304,11,0,52),

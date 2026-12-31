@@ -1,0 +1,74 @@
+[
+  {
+    "name": "lake",
+    "screen": [
+      2880,
+      1800
+    ],
+    "image": [
+      2880,
+      1800
+    ],
+    "pixelRatio": 2,
+    "rider": [
+      369,
+      634
+    ],
+    "time": 0.6010000000000003,
+    "contacts": 0
+  },
+  {
+    "name": "flight",
+    "screen": [
+      2880,
+      1800
+    ],
+    "image": [
+      2880,
+      1800
+    ],
+    "pixelRatio": 2,
+    "rider": [
+      687,
+      646
+    ],
+    "time": 4.300999999999952,
+    "contacts": 0
+  },
+  {
+    "name": "bridge",
+    "screen": [
+      2880,
+      1800
+    ],
+    "image": [
+      2880,
+      1800
+    ],
+    "pixelRatio": 2,
+    "rider": [
+      718,
+      659
+    ],
+    "time": 8.300999999999867,
+    "contacts": 0
+  },
+  {
+    "name": "court",
+    "screen": [
+      2880,
+      1800
+    ],
+    "image": [
+      2880,
+      1800
+    ],
+    "pixelRatio": 2,
+    "rider": [
+      720,
+      699
+    ],
+    "time": 13.400999999999758,
+    "contacts": 0
+  }
+]

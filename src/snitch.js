@@ -1,3 +1,5 @@
+import {snitch} from './matchBalls.js'
+import {give,guard,snitchRadius} from './ballContact.js'
 import {coast} from './broom.js'
 import {fixture,launch} from './quidditch.js'
 import {squad} from './squad.js'
@@ -6,56 +8,8 @@ import * as T from 'three'
 import {field,pitchAxes} from './path.js'
 const {sin,cos,PI,min,max,hypot}=Math
 const tau=2*PI
-// Engraved overlapping shells, a raised seam, two independently hinged fans.
-function ball(){
- const root=new T.Group(),metal=new T.ShaderMaterial({
-  side:T.DoubleSide,
-  vertexShader:`varying vec3 N;varying vec3 P;varying vec2 U;
-   void main(){vec4 p=modelMatrix*vec4(position,1.);N=mat3(modelMatrix)*normal;P=p.xyz;U=uv;gl_Position=projectionMatrix*viewMatrix*p;}`,
-  fragmentShader:`varying vec3 N;varying vec3 P;varying vec2 U;
-   void main(){
-    vec3 n=normalize(N),v=normalize(cameraPosition-P);
-    vec3 r=reflect(-v,n);
-    float line=cos(U.x*69.115+2.7*sin(U.y*13.));
-    float rim=pow(1.-abs(dot(n,v)),2.);
-    float l=.8+.34*r.y+.59*sin(r.y*9.)+.26*rim;
-    vec3 c=vec3(1.,.69,.083)*l*mix(1.,.48,smoothstep(.83,.994,line));
-    c+=vec3(1.,.89,.46)*pow(max(0.,dot(r,normalize(vec3(.2,.7,.4)))),9.);
-    gl_FragColor=vec4(c+.19*vec3(1.,.54,.073),1.);
-   }`
- })
- root.add(new T.Mesh(new T.SphereGeometry(.74,40,24),metal))
- for(const i of [-1,0,1]){
-  const rim=new T.Mesh(new T.TorusGeometry(.74,.04,6,48),metal)
-  rim.rotation.y=i*1.04;root.add(rim)
- }
- const wings=[]
- for(const s of [-1,1]){
-  const wing=new T.Group();wings.push(wing);root.add(wing);wing.position.x=s*.59
-  const pos=[],uv=[]
-  function pt(u,f){
-   pos.push(s*u*2.27,.51*sin(u*PI)+.38*u,.27*u+.37*f*(1-u*u))
-   uv.push(u,f*.5+.5)
-  }
-  for(let i=0;i<28;i++){
-   let a=i/28,b=(i+1)/28
-   pt(a,1);pt(a,-1);pt(b,1);pt(b,1);pt(a,-1);pt(b,-1)
-  }
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  wing.add(new T.Mesh(g,new T.ShaderMaterial({
-   transparent:true,depthWrite:false,side:T.DoubleSide,
-   vertexShader:'varying vec2 U;void main(){U=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:`varying vec2 U;
-    void main(){float stripe=smoothstep(.18,.47,abs(fract(22.*U.x+1.17*U.y)-.5));
-    float edge=smoothstep(.4,.5,abs(U.y-.5));gl_FragColor=vec4(1.,.94,.71,.47+.44*max(edge,stripe));}`
-  })))
- }
- return {root,wings}
-}
 export function chase(scene,flight,rider,hands,world,lights){
- const {root,wings}=ball()
+ const {root,wings,metal}=snitch()
  root.name='Golden Snitch'
  const marker=document.querySelector('#target'),label=document.querySelector('#match'),aim=document.querySelector('#aim')
  const trail=new Float32Array(90*3),g=new T.BufferGeometry()
@@ -73,7 +27,7 @@ export function chase(scene,flight,rider,hands,world,lights){
  const s=flight.state,crew=squad(scene,lights),film=tape(),live=snapshot(),replay=snapshot()
  const V=T.Vector3,smooth=T.MathUtils.smoothstep
  const screen=new V(),target=new V(),velocity=new V(),hero=new V(),start=new V(),sample=new V(),hand=new V()
- const focus=new V(),eye=new V(),right=new V(),forward=new V(),center=new V(-25,0,365)
+ const palmNormal=new V(),focus=new V(),eye=new V(),right=new V(),forward=new V(),center=new V(-25,0,365)
  const $=id=>document.getElementById(id)
  const rivalTag=$('rival'),board=$('board'),status=$('comment'),startGame=$('join'),actions=$('result'),hud=$('hud')
  const seeds=[104,117,112,107,101,119,111,103,109,102]
@@ -90,7 +44,7 @@ export function chase(scene,flight,rider,hands,world,lights){
  }
  function reset(){
   carry=0;phase='free';competitive=false;inField=false;post=0;lastTrail=-1
-  s.lock=false;s.braking=false;s.target=s.targetVelocity=null;s.reach=s.spread=0;s.playing=false
+  s.lock=false;s.braking=false;s.target=s.targetVelocity=null;s.reach=s.curl=s.shock=0;s.playing=false
   sim=fixture(317,false);goal=-1
   film.clear()
  }
@@ -145,7 +99,6 @@ export function chase(scene,flight,rider,hands,world,lights){
    refresh()
    const dist=target.distanceTo(s.p)
    s.reach=T.MathUtils.damp(s.reach,1-smooth(dist,4.5,19),12,dt)
-   s.spread=.94
    if(competitive)film.write(sim,t,rider.root,s,target)
    if(sim.winner>=0){
     phase='catch';post=0;s.lock=false;s.target=s.targetVelocity=null
@@ -217,7 +170,11 @@ export function chase(scene,flight,rider,hands,world,lights){
    return {pitch}
   }
   const frame=showing?film.sample(replay,replaying?cursor:sim.time):record(live,sim,t,rider.root,s,target)
-  const grab=smooth(age,0,.32),close=smooth(age,.23,.46)
+  // The approach, impact, recoil and finger curl share the match clock.
+  // Grip starts only after the rings make contact with the raised palm.
+  const grab=smooth(age,0,.31),close=smooth(age,.31,.455)
+  const lift=smooth(age,0,.235)
+  const shock=give(age-.31,sim.velocity.length())
   const winner=sim.winner
   const now=phase==='result'?t:showing?frame.clock+max(0,age):t
   if(ageNow&&winner===1){
@@ -227,17 +184,19 @@ export function chase(scene,flight,rider,hands,world,lights){
    // Keep the hand-off in the coasting frame. The recorded positions
    // themselves are never altered, even on a second playback.
    frame.snitch.add(worldPoint(seeker.p,screen).sub(from))
-   seeker.reach=T.MathUtils.lerp(seeker.reach,1,grab)
+   seeker.reach=T.MathUtils.lerp(seeker.reach,1,lift)
+   seeker.shock=shock;seeker.curl=close
   }
   if(showing){
    rider.root.visible=true;rider.root.position.copy(frame.hero.p);rider.root.quaternion.copy(frame.hero.q)
-   const reach=winner===0?T.MathUtils.lerp(frame.hero.reach,1,grab):frame.hero.reach
-   rider.update(now,dt,{...frame.hero,reach})
+   const reach=winner===0?T.MathUtils.lerp(frame.hero.reach,1,lift):frame.hero.reach
+   rider.update(now,dt,{...frame.hero,reach,curl:winner===0?close:0,shock:winner===0?shock:0})
    cinema(frame,camera,age)
   }else if(caught){
-   s.reach=winner===0?max(s.reach,grab):0
-   if(!competitive)s.reach*=1-smooth(age,1.7,2.2)
-   s.spread=1-close
+   s.reach=winner===0?max(s.reach,lift):0
+   s.shock=winner===0?shock:0
+   s.curl=winner===0?close:0
+   if(!competitive)s.reach*=1-smooth(age,2.15,2.5)
    if(competitive)rider.update(now,dt,s)
   }
   hands.update(t,s,!aerial&&!showing)
@@ -245,19 +204,37 @@ export function chase(scene,flight,rider,hands,world,lights){
   root.position.copy(frame.snitch)
   const tucked=ageNow&&(competitive||age<2.15)&&!s.heavy
   const fp=!showing&&s.first&&winner===0
-  if(tucked){
-   if(winner===1)crew.glove(hand)
-   else if(fp)hands.ball(hand)
-   else rider.glove(hand)
-   root.position.lerp(hand,grab)
-  }
-  root.rotation.y=now*2.72
   const distance=camera.position.distanceTo(root.position)
   const size=.29+.71*smooth(distance,2.9,24)
-  root.scale.setScalar(tucked?T.MathUtils.lerp(size,fp?.068:.198,grab):size)
+  let scale=size
+  if(tucked){
+   let ratio=1
+   if(winner===1)crew.glove(hand,palmNormal)
+   else if(fp)ratio=hands.ball(hand,palmNormal)
+   else rider.glove(hand,palmNormal)
+   scale=T.MathUtils.lerp(size,ratio*snitchRadius/.78,smooth(age,0,.255))
+   // Guide the last part of the flight in from the open side. Keep the
+   // moving centre tangent to the palm, even in camera-space first person.
+   root.position.lerp(hand,grab)
+   root.position.addScaledVector(palmNormal,.38*ratio*4*grab*(1-grab))
+   if(lift>.79){
+    // Allow for the last few frames of the visibility scale easing out.
+    const extra=max(0,.78*scale-ratio*snitchRadius)
+    hand.addScaledVector(palmNormal,extra)
+    guard(root.position,hand,palmNormal,snitchRadius+extra/ratio,ratio)
+   }
+  }
+  metal.uniforms.palm.value.copy(palmNormal)
+  metal.uniforms.held.value=tucked?grab:0
+  root.scale.setScalar(scale)
+  // Stop spinning at the catch, and fold both fans clear of the fingers.
+  const yaw=now*2.72,restYaw=Math.round(((now-max(0,age))*2.72-1.72)/tau)*tau+1.72
+  root.rotation.y=T.MathUtils.lerp(yaw,restYaw,grab)
+  const fold=smooth(age,.13,.315)
   for(let i=0;i<2;i++){
-   wings[i].rotation.z=(i?1:-1)*(.29+.79*sin(now*52)*(1-.82*close))
-   wings[i].scale.x=1-.63*close
+   wings[i].rotation.z=(i?1:-1)*(.13+.74*sin(now*52)*(1-fold)+.4*fold)
+   wings[i].rotation.y=(i?1:-1)*1.02*fold
+   wings[i].scale.setScalar(1-.47*fold)
   }
   root.visible=pitch>0&&(!ageNow||tucked)
   points.visible=pitch>0&&(phase==='running'||caught&&age<1.05)

@@ -1,13 +1,14 @@
 import {exteriorLayer as exterior} from './shadows.js'
 import {movingStair} from './movingStair.js'
 import {chimney} from './chimney.js'
-import {hutApproach} from './path.js'
+import {eyrie,hutApproach,impactRuns} from './path.js'
 import {hutPoint} from './hutSite.js'
-import {frameBudget} from './frameBudget.js'
+import {frameBudget,renderBudget} from './frameBudget.js'
 import {roomLighting} from './roomLighting.js'
 import {hallUV} from './hallUV.js'
 import {lite} from './quality.js'
 import {gauntlets} from './gauntlets.js'
+import {loadHippogriff} from './plumage.js'
 import {makeHippogriff} from './hippogriff.js'
 import {crowd} from './pitch.js'
 import {chase} from './snitch.js'
@@ -28,6 +29,7 @@ import {heath} from './moor.js'
 import {roofMap} from './clearance.js'
 import {collision} from './solid.js'
 import {pilot} from './flight.js'
+import {impactEffects} from './impactEffects.js'
 import {makeRider} from './rider.js'
 import {loadPortrait} from './riderHead.js'
 import {controls} from './controls.js'
@@ -40,19 +42,22 @@ const canvas=renderer.domElement
 document.querySelector('#stage').appendChild(canvas)
 canvas.addEventListener('webglcontextlost',e=>e.preventDefault())
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
+let budgets
 function size(){
- renderer.setPixelRatio(Math.min(2,devicePixelRatio,Math.sqrt((lite?540000:1550000)/(innerWidth*innerHeight))))
+ const targets=[0,1,2].map(level=>renderBudget(innerWidth,innerHeight,devicePixelRatio,lite,level))
+ budgets=targets.map(r=>r.scene)
+ renderer.setPixelRatio(targets[0].output)
  renderer.setSize(innerWidth,innerHeight,false)
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
 }
 size();addEventListener('resize',size)
 // Overlap downloads with deterministic geometry and collision indexing.
 const worker=startSky()
-const resources=Promise.all([lighting(scene,renderer),loadPortrait()])
+const resources=Promise.all([lighting(scene,renderer),loadPortrait(),loadHippogriff()])
 assemble()
 const model=takeParts(),windows=windowField(model,worker)
 const roofs=roofMap(),torches=lightField()
-const [lights,portrait]=await resources
+const [lights,portrait,plumage]=await resources
 const u=lights.uniforms
 u.torches={value:torches}
 let total=0
@@ -73,6 +78,9 @@ for(const {buffer,index,name,category} of model){
   }
  }
  mesh.name=name;mesh.userData.category=category
+ // Test the entrance and hall against depth before drawing the castle
+ // behind them. This is where stone and window shading cover the screen.
+ if(name.startsWith('Great Hall ·'))mesh.renderOrder=category==='interior'?-2:-1
  scene.add(mesh);total+=index.length/3
  if(category==='land')mesh.renderOrder=name==='Highlands'?4:1
  if(category==='chamber')chambers.push(mesh)
@@ -95,9 +103,11 @@ lights.bake()
 const water=lake(scene,renderer,lights,lakeLevel),fire=flamePass(renderer,camera,lights)
 const smoke=chimney(scene,lights),hutAnchor=new T.Vector3(...hutPoint(0,25,0)),pin=new T.Vector3()
 const pass=finishPass(renderer,camera,scene,lights,fire,true)
-const mount=makeHippogriff(u)
+const mount=makeHippogriff(u,plumage)
 solid.ground=roofs.height
 const rider=makeRider(u,portrait),flight=pilot(camera,rider,solid,mount),s=flight.state
+const debris=impactEffects(scene,u.night)
+rider.root.renderOrder=-3
 scene.add(rider.root,mount.root)
 const students=school(scene,u,solid)
 const hands=gauntlets(scene,camera,u)
@@ -105,7 +115,6 @@ const game=chase(scene,flight,rider,hands,solid,u),fans=crowd(scene,u)
 const signs=boards(scene),glow=candles(scene,u),shade=shadows(scene,solid)
 // Use a short rolling sample, excluding startup and long pauses. Step back
 // only on sustained slow frames. Restore detail after a longer stable spell.
-const budgets=lite?[540000,390000,275000]:[1060000,740000,490000]
 let quality=0
 const tune=frameBudget()
 let day=0,aerial=false,clock=0,previous=0
@@ -131,6 +140,11 @@ const runBenchmark=params.has('benchmark')&&!inspect&&!params.has('room')&&!para
 if(!inspect&&params.has('quidditch'))game.begin()
 else if(!inspect&&params.get('room')==='hut')flight.guide(hutApproach)
 else if(!inspect&&params.has('room'))(await import('./roomViews.js')).startView(flight,params)
+else if(!inspect&&impactRuns.has(params.get('impact'))){
+ flight.guide(impactRuns.get(params.get('impact')))
+ flight.take()
+ s.speed=s.airspeed=0
+}else if(!inspect&&!runBenchmark&&params.has('hippogriff'))flight.guide(eyrie)
 function frame(dt){
  clock+=dt
  if(inspect)inspect(clock,dt)
@@ -143,6 +157,8 @@ function frame(dt){
  landing?.update(dt,aerial||game.frozen)
  camera.updateMatrixWorld()
  const match=game.update(clock,dt,camera,aerial||!!inspect)
+ const impact=aerial||game.frozen||inspect?null:s.impact
+ debris(impact)
  const p=camera.position,here=zone(s.p)
  indoor.update(p,dt,quality)
  smoke(camera)
@@ -177,7 +193,7 @@ function frame(dt){
  pass.draw(1,!inspect||quality>0,budgets[quality])
  ui?.update(clock,here,aerial,aerial?pin.copy(hutAnchor).project(camera):null)
  const [a,b]=hallAxes(p.x,p.z),hallMix=1-T.MathUtils.smoothstep(Math.hypot(Math.max(0,Math.abs(a-5)-72),Math.max(0,Math.abs(b)-13),Math.max(0,p.y-30,-p.y)),0,23)
- sound.update(dt,{speed:aerial?0:match.playback??s.speed,hall:hallMix,...match,walk:s.walk,heavy:s.heavy,beat:!aerial&&s.beat,wingGain:s.wingGain})
+ sound.update(dt,{speed:aerial?0:match.playback??s.airspeed,hall:hallMix,...match,walk:s.walk,heavy:s.heavy,beat:!aerial&&s.beat,wingGain:s.wingGain,impact})
 }
 const samples=[]
 let frozen=false

@@ -7,6 +7,7 @@ export function createSound() {
   const active = () => enabled && started && context?.state === 'running';
   let capture, wings, caughtAt = -Infinity, goalAt = -Infinity;
   const tracks = {};
+  let knocks, lastImpact;
 
   async function load(name, ready) {
     try {
@@ -35,14 +36,36 @@ export function createSound() {
     });
   }
 
-  function play(buffer, level, rate = 1) {
+  function play(buffer, level, rate = 1, slot) {
     const source = context.createBufferSource();
     const gain = context.createGain();
     source.buffer = buffer;
     source.playbackRate.value = rate;
     gain.gain.value = level;
     source.connect(gain).connect(master);
-    source.start();
+    if (slot === undefined) source.start();
+    else source.start(0, slot * .75, .72);
+  }
+
+  // Each 750 ms slot in impacts.mp3 holds one trimmed take, including its
+  // decay and a silent guard. Closing speed drives the blow, slip the brush.
+  function contact({ surface, strength, slip }, heavy) {
+    if (!knocks) return;
+    const force = Math.sqrt(strength);
+    const rate = (heavy ? .92 : 1.02) - .045 * strength;
+    if (surface === 'water') {
+      play(knocks, .54 * force, rate, 5);
+      return;
+    }
+    const soft = surface === 'earth';
+    if (!soft) play(knocks, .39 * force, rate, strength < .35 ? 0 : 1);
+    if (soft || strength > .25) {
+      play(knocks, (soft ? .32 : .48) * strength, rate, 2);
+    }
+    // A resonant rattle on timber, a dry scuff on masonry or turf.
+    const rub = Math.min(1, slip / 58);
+    if (surface === 'wood') play(knocks, .19 * force, rate, 3);
+    else if (slip > 5) play(knocks, .20 * rub, rate, 4);
   }
 
   // Construct the audio device during scene setup. On some systems opening
@@ -62,6 +85,7 @@ export function createSound() {
       }
       master = context.createGain();
       master.connect(context.destination);
+      load('impacts', buffer => { knocks = buffer; });
       loop('wind', 2000);
       loop('score', 17000);
       loop('hall', 680);
@@ -114,9 +138,12 @@ export function createSound() {
 
   function update(dt, {
     speed = 0, hall = 0, pitch = 0, walk = false, catchSnitch = false, goal = false,
-    heavy = false, beat = false, wingGain = 1
+    heavy = false, beat = false, wingGain = 1, impact
   }) {
+    const strike = impact && impact !== lastImpact && impact.age <= dt;
+    lastImpact = impact;
     if (!started || !context || !enabled || !dt) return;
+    if (strike && active()) contact(impact, heavy);
     const v = walk ? 0 : Math.min(1, Math.abs(speed) / 125);
     const time = context.currentTime;
     if (goal) goalAt = time;

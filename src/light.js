@@ -1,3 +1,4 @@
+import {lampGLSL} from './lanterns.js'
 import {windowBeam} from './sunbeams.js'
 import {mapsPath,useBake} from './quality.js'
 import {craftGLSL,metalSurfaces,panes} from './craft.js'
@@ -165,7 +166,8 @@ uniform float flicker;
  #endif
  varying vec2 lightUV;
 #endif
-uniform sampler2D torches,stone,stoneN,slate,slateN,timber,timberN,floorTex,floorTexN,rock,rockN,crag,cragN,turf;
+${lampGLSL}
+uniform sampler2D stone,stoneN,slate,slateN,timber,timberN,floorTex,floorTexN,rock,rockN,crag,cragN,turf;
 #ifdef STAIRCASE
 uniform sampler2D galleryArt;
 #elif defined(WINDOW_FIELD)
@@ -452,24 +454,7 @@ ${panes}
  #endif
  float moonRim=pow(1.-sat(dot(baseN,V)),2.)*sat(dot(baseN,vec3(-.84,.39,-.47)));
  shade+=night*(vec3(.087,.104,.127)*hemi+vec3(.25,.362,.48)*moonRim);
- if(id!=13&&id!=14&&pos.y<270.&&dusk>0.){
-  vec2 loc=(pos.xz+vec2(32.,48.))/vec2(1536.,3072.);
-  for(int ix=0;ix<2;ix++){
-   vec4 lamp=texture2D(torches,loc+vec2(0.,float(ix)*.5));
-   vec3 delta=lamp.xyz-pos;
-   float dist=length(delta);
-   if(dist<lamp.w){
-    vec3 L=delta/max(.01,dist);
-    float att=sat(1.-dist/lamp.w);
-    float energy=att*att*(.23+.92*sat(dot(N,L)))*(1.+.52*exp(-.32*dist));
-    float top=1.-.27*smoothstep(.31,.88,baseN.y);
-    vec3 fire=vec3(1.,.555,.214)*(dusk*1.14+night*.58)*top;
-    shade+=fire*energy;
-    float specular=pow(sat(dot(normalize(L+V),N)),id==7?64.:24.);
-    emission+=fire*spec*specular*att*att*1.44;
-   }
-  }
- }
+ if(id!=13&&id!=14)lightFromLamps(pos,N,baseN,V,spec,id==7?64.:24.,shade,emission);
  // Warm pools below the suspended wall braziers and diffuse light from
  // the two banks of leaded windows. Use the nave's own axes for the falloff.
  if(pos.x>755.&&pos.x<920.&&pos.z>766.&&pos.z<895.){

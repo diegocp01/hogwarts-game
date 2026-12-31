@@ -5,7 +5,7 @@ import {rooms,walkMaps} from '../src/rooms.js'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const paths=['index.html','src','vendor','Gallery.md','art/NOTICE.txt','art/GNM.txt','art/Photohuman.txt','assets/Cinzel.woff2','assets/audio',
- 'assets/flight','assets/lite','assets/rooms','assets/harry-head.bin','assets/harry-flight.bin']
+ 'assets/flight','assets/lite','assets/rooms','assets/hippogriff.bin','assets/harry-head.bin','assets/harry-flight.bin']
 for(const mode of ['flight','lite']){
  const maps=await readdir('assets/'+mode)
  if(!maps.includes('great-hall.webp')||maps.filter(n=>n.endsWith('.webp')).length!==18)

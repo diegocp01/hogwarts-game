@@ -28,12 +28,13 @@ void main(){
  vec3 c=point(uv+vec2(0.,texel.y))-p,d=p-point(uv-vec2(0.,texel.y));
  vec3 norm=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d));
  float spin=interleaved(gl_FragCoord.xy)*6.283;
- float rad=clamp(.5*fov*size.y*38./(-p.z),17.,130.);
- float fall=clamp(-p.z*.055,9.,85.);
+ float density=clamp(size.y/900.,.75,2.);
+ float rad=clamp(.5*fov*size.y*38./(-p.z),17.*density,130.*density);
+ float fall=clamp(-p.z*.055,1.2,85.);
  // At portrait distance, sample local creases rather than distant geometry
  // across the silhouette. A castle-sized kernel stipples moving faces.
  float close=1.-smoothstep(3.5,9.,-p.z);
- rad=mix(rad,34.,close);
+ rad=mix(rad,34.*density,close);
  fall=mix(fall,.22,close);
  float occ=0.;
  vec2 dir=vec2(cos(spin),sin(spin));
@@ -48,15 +49,20 @@ void main(){
   dir=mat2(-.737369,.67549,-.67549,-.737369)*dir;
  }
  float vis=clamp(exp(-occ*mix(.12,.029,close)),.33,1.);
- gl_FragColor=vec4(vis,0.,0.,1.);
+ // Pack log distance alongside visibility. The bilateral filter can then
+ // reject taps from behind a moving subject in a single texture read.
+ gl_FragColor=vec4(vis,log2(1.-p.z)/12.,0.,1.);
 }
 `
 const extract=head+`
 void main(){
  vec3 c=vec3(0.);
+ float farLight=smoothstep(15.,36.,depth(v));
  for(int i=0;i<4;i++){
   vec3 s=texture2D(beauty,v+(vec2(i%2,i/2)-.5)*1.6/size).rgb;
   float shine=smoothstep(.52,.98,s.r)*max(0.,s.r-s.b)*1.9;
+  // At chase distance a saturated red channel is usually dyed fabric.
+  shine*=mix(smoothstep(.32,.74,s.g),1.,farLight);
   c+=s*(shine+.13*smoothstep(.62,1.,dot(s,vec3(.3,.6,.1))))*.25;
  }
  gl_FragColor=vec4(c,1.);
@@ -66,18 +72,32 @@ const grade=head+scatterGLSL+`
 uniform bool animateLake;
 uniform float motion;
 uniform sampler2D waves;
+float tone(vec3 c){return dot(c,vec3(.295,.595,.11));}
 void main(){
  float z=depth(v);
  vec4 surface=texture2D(beauty,v);
  vec3 c=surface.rgb;
- vec2 delta=vec2(.768)/size;
- vec3 subpx=.25*(texture2D(beauty,v+delta).rgb+texture2D(beauty,v-delta).rgb+texture2D(beauty,v+vec2(delta.x,-delta.y)).rgb+texture2D(beauty,v+vec2(-delta.x,delta.y)).rgb);
+ vec2 delta=vec2(.81)/size;
+ vec3 ne=texture2D(beauty,v+delta).rgb,sw=texture2D(beauty,v-delta).rgb;
+ vec3 se=texture2D(beauty,v+vec2(delta.x,-delta.y)).rgb,nw=texture2D(beauty,v+vec2(-delta.x,delta.y)).rgb;
+ vec3 subpx=.25*(ne+sw+se+nw);
  if(motion>.5){
-  // Blend across hard silhouettes without smearing the grain inside a wall.
-  vec3 diff=abs(c-subpx);
-  float edge=smoothstep(.041,.194,max(max(diff.r,diff.g),diff.b));
-  c+=clamp((c-subpx)*.223,vec3(-.021),vec3(.021))*(1.-edge);
-  c=mix(c,subpx,edge*.34);
+  // Filter along diagonal silhouettes. Averaging across them would erase
+  // the thin gold strokes on the uniform and tracery in the windows.
+  float a=tone(ne-sw),b=tone(nw-se);
+  vec2 tangent=vec2(a+b,b-a);
+  float slope=max(abs(tangent.x),abs(tangent.y));
+  float edge=smoothstep(.069,.26,slope);
+  if(slope>.069){
+   vec2 stepUV=tangent*(.83/slope)/size;
+   vec3 line=.5*(texture2D(beauty,v+stepUV).rgb+texture2D(beauty,v-stepUV).rgb);
+   c=mix(c,line,.58*edge);
+  }
+  vec3 detail=c-subpx;
+  float contrast=max(max(abs(detail.r),abs(detail.g)),abs(detail.b));
+  float peak=smoothstep(.044,.18,contrast);
+  c+=clamp(detail*.21,vec3(-.017),vec3(.017))*(1.-peak)*(1.-edge);
+  c=mix(c,subpx,peak*(.34-.22*edge));
  }
  else{
   float edge=1.-smoothstep(.003,.063,fwidth(z)/max(4.,z));
@@ -90,12 +110,15 @@ void main(){
  }
  if(z<3100.){
   float wsum=0.,sum=0.;
+  float distanceCode=log2(1.+z)/12.;
+  vec2 spacing=.76/vec2(textureSize(aoMap,0));
   for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
-   vec2 u=v+vec2(i,j)*1.53/size;
-   float w=1./(1.+abs(depth(u)-z)*49./max(13.,z));
-   sum+=texture2D(aoMap,u).x*w;wsum+=w;
+   vec2 tap=texture2D(aoMap,v+vec2(i,j)*spacing).rg;
+   float dz=(tap.g-distanceCode)*170.;
+   float w=1./(1.+dz*dz);
+   sum+=tap.x*w;wsum+=w;
   }
-  float f=mix(sum/wsum,1.,smoothstep(1600.,3100.,z));
+  float f=mix(1.,sum/wsum,smoothstep(.04,.48,wsum)*(1.-smoothstep(1600.,3100.,z)));
   c*=mix(vec3(f*f,f*f,f),vec3(1.),.24);
  }
  c=inscatter(c,z);
@@ -120,7 +143,7 @@ export function finishPass(renderer,camera,scene,lighting,fire,quick=false){
  const plane=new T.Mesh(new T.PlaneGeometry(2,2))
  const cam=new T.OrthographicCamera(-1,1,1,-1,0,1)
  const main=new T.WebGLRenderTarget(2,2,{samples:quick?0:4,depthTexture:new T.DepthTexture(2,2),minFilter:T.LinearFilter})
- const ambient=new T.WebGLRenderTarget(2,2,{depthBuffer:false})
+ const ambient=new T.WebGLRenderTarget(2,2,{format:T.RGFormat,depthBuffer:false})
  const bright=new T.WebGLRenderTarget(2,2,{minFilter:T.LinearMipMapLinearFilter,generateMipmaps:true,depthBuffer:false})
  const uniforms={...lighting.uniforms,beauty:{value:main.texture},depthMap:{value:main.depthTexture},aoMap:{value:ambient.texture},lightsMap:{value:bright.texture},size:{value:new T.Vector2()},nearFar:{value:new T.Vector2()},fov:{value:0}}
  const waveTarget=new T.WebGLRenderTarget(2,2,{depthBuffer:false,minFilter:T.LinearFilter})
@@ -134,11 +157,28 @@ export function finishPass(renderer,camera,scene,lighting,fire,quick=false){
  const pass=(target,material)=>{
   renderer.setRenderTarget(target);plane.material=material;renderer.render(plane,cam)
  }
- // The Fast setting can upscale a smaller image during motion. The same
- // target also caches a full-resolution background for the fire pass.
+ // Under sustained GPU pressure, resolve once into the display buffer.
+ // A five-tap cubic reconstruction keeps strokes crisp without ringing
+ // around very dark features against the sky. Native frames bypass it.
  const smaller=new T.WebGLRenderTarget(2,2,{minFilter:T.LinearFilter,depthBuffer:false})
  uniforms.resolved={value:smaller.texture}
- const present=make('varying vec2 v; uniform sampler2D resolved; void main(){gl_FragColor=texture2D(resolved,v);}')
+ const present=make(`
+  varying vec2 v;
+  uniform sampler2D resolved;
+  void main(){
+   vec2 dims=vec2(textureSize(resolved,0));
+   vec2 p=v*dims,centre=floor(p-.5)+.5,f=p-centre;
+   vec2 w0=-.5*f*(1.-f)*(1.-f),w3=-.5*f*f*(1.-f);
+   vec2 mid=1.-w0-w3;
+   vec2 uv=(centre+(.5*f+2.*f*f-1.5*f*f*f)/mid)/dims;
+   vec2 lo=(centre-1.)/dims,hi=(centre+2.)/dims;
+   vec3 base=texture2D(resolved,uv).rgb;
+   vec3 row=w0.x*texture2D(resolved,vec2(lo.x,uv.y)).rgb+w3.x*texture2D(resolved,vec2(hi.x,uv.y)).rgb;
+   vec3 col=w0.y*texture2D(resolved,vec2(uv.x,lo.y)).rgb+w3.y*texture2D(resolved,vec2(uv.x,hi.y)).rgb;
+   float norm=1.-(mid.x-1.)*(mid.y-1.);
+   vec3 filtered=(base*mid.x*mid.y+row*mid.y+col*mid.x)/norm;
+   gl_FragColor=vec4(base+clamp(filtered-base,-.041,.041),1.);
+  }`)
  // Sections use the same moving camera as the full model. Dissolve only
  // their visibility so the building's edges stay registered throughout.
  const outside=new T.WebGLRenderTarget(2,2,{depthBuffer:false})
@@ -149,6 +189,13 @@ export function finishPass(renderer,camera,scene,lighting,fire,quick=false){
   uniform float reveal;
   void main(){gl_FragColor=mix(texture2D(outside,v),texture2D(resolved,v),reveal);}`)
  const pixel=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
+ // Link the reconstruction shader before a slow frame needs it.
+ if(quick){
+  const previous=renderer.getRenderTarget()
+  renderer.setRenderTarget(smaller);renderer.clear()
+  pass(pixel,present)
+  renderer.setRenderTarget(previous)
+ }
  const packed=new Uint8Array(4)
  uniforms.pointer={value:new T.Vector2()}
  const sampleDepth=make(head+`
@@ -181,20 +228,23 @@ export function finishPass(renderer,camera,scene,lighting,fire,quick=false){
   uniforms.animateLake.value=false
   if(withFire)fire.draw(main.depthTexture)
  }
- return {depthAt,lake,get resolution(){return [main.width,main.height]},draw(reveal=1,fast=false,budget=1060000){
+ return {depthAt,lake,get resolution(){return [main.width,main.height]},draw(reveal=1,fast=false,budget=5600000){
   const v=renderer.getDrawingBufferSize(uniforms.size.value)
   const reduce=quick&&fast
   const limit=reduce?budget:6800000
-  const ratio=Math.min(Math.sqrt(limit/(v.x*v.y)),reduce?1:Math.max(1,1.55/renderer.getPixelRatio()))
+  const ratio=Math.min(Math.sqrt(limit/(v.x*v.y)),reduce?2:Math.max(1,1.55/renderer.getPixelRatio()))
   v.multiplyScalar(ratio).floor()
   uniforms.nearFar.value.set(camera.near,camera.far);uniforms.fov.value=camera.projectionMatrix.elements[5]
-  const scale=quick?(reduce?.5:.32):.8
-  main.setSize(v.x,v.y);ambient.setSize(Math.ceil(v.x*scale),Math.ceil(v.y*scale));bright.setSize(Math.ceil(v.x/3),Math.ceil(v.y/3))
+  // Soft lighting needs fewer samples than lettering, stone and hair.
+  // Limit its cost independently so the scene can use the display pixels.
+  const soft=reduce?Math.min(1,Math.sqrt(1550000/(v.x*v.y))):1
+  const scale=quick?(reduce?.5*soft:.32):.8
+  main.setSize(v.x,v.y);ambient.setSize(Math.ceil(v.x*scale),Math.ceil(v.y*scale));bright.setSize(Math.ceil(v.x*soft/3),Math.ceil(v.y*soft/3))
   renderer.setRenderTarget(main);renderer.render(scene,camera)
   pass(ambient,ssao);pass(bright,bloom)
   uniforms.airGain.value=uniforms.section.value.x>0||camera.layers.mask===2?0:1
   if(uniforms.airGain.value){
-   const coverage=quick?(reduce?.169:.118):.265
+   const coverage=quick?(reduce?.169*soft:.118):.265
    atmosphere.setSize(Math.ceil(v.x*coverage),Math.ceil(v.y*coverage))
    pass(atmosphere,air)
   }

@@ -83,6 +83,32 @@ export function lightField(){
  return data
 }
 
+// Both the moving kit and the stonework pick up the same pair of lights.
+export const lampGLSL=/*glsl*/`
+uniform sampler2D torches;
+void lightFromLamps(vec3 pos,vec3 N,vec3 baseN,vec3 V,float spec,float gloss,
+                    inout vec3 shade,inout vec3 emission){
+ if(pos.y<270.&&dusk>0.){
+  vec2 loc=(pos.xz+vec2(32.,48.))/vec2(1536.,3072.);
+  for(int ix=0;ix<2;ix++){
+   vec4 lamp=texture2D(torches,loc+vec2(0.,float(ix)*.5));
+   vec3 delta=lamp.xyz-pos;
+   float dist=length(delta);
+   if(dist<lamp.w){
+    vec3 L=delta/max(.01,dist);
+    float att=sat(1.-dist/lamp.w);
+    float energy=att*att*(.23+.92*sat(dot(N,L)))*(1.+.52*exp(-.32*dist));
+    float top=1.-.27*smoothstep(.31,.88,baseN.y);
+    vec3 fire=vec3(1.,.555,.214)*(dusk*1.14+night*.58)*top;
+    shade+=fire*energy;
+    float specular=pow(sat(dot(normalize(L+V),N)),gloss);
+    emission+=fire*spec*specular*att*att*1.44;
+   }
+  }
+ }
+}
+`
+
 // Soft light reflected by the splayed window reveals. A two-channel volume
 // stores sunset and night separately. Geometry and the light field use the
 // same pane positions and the same deterministic schedule of lit windows.

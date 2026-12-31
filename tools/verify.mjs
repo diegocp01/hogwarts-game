@@ -146,6 +146,33 @@ console.log('Opening pose, smooth return and guide selection passed')
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {decodePortrait} from '../src/riderHead.js'
+import {decodeHippogriff} from '../src/plumage.js'
+{
+ const raw=gunzipSync(readFileSync(new URL('../assets/hippogriff.bin',import.meta.url)))
+ const file=raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length)
+ const bird=decodeHippogriff(file)
+ const {position,normal,surface,pigment,uv}=bird.attributes
+ assert.throws(()=>decodeHippogriff(file.slice(0,-1)),/Invalid Hippogriff/)
+ for(const attribute of [normal,surface,pigment,uv])assert.equal(attribute.count,position.count)
+ const joints=new Set(),paint=new Set()
+ for(let i=0;i<position.count;i++){
+  joints.add(surface.getX(i));paint.add(surface.getY(i))
+  const length=Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i))
+  assert.ok(length>.98&&length<1.02)
+ }
+ assert.deepEqual([...joints].sort(),[0,1,2,3,4,5,6,7])
+ assert.ok([0,1,2,4,5,6,7,8,9].every(value=>paint.has(value)))
+ for(let i=0;i<bird.index.count;i+=3){
+  const a=bird.index.array[i],b=bird.index.array[i+1],c=bird.index.array[i+2]
+  assert.equal(surface.getX(a),surface.getX(b))
+  assert.equal(surface.getX(a),surface.getX(c))
+ }
+ bird.computeBoundingBox()
+ const {min,max}=bird.boundingBox
+ assert.ok(min.x< -12&&min.x> -12.55&&max.x>12&&max.x<12.55)
+ assert.ok(min.z> -5.18&&max.z<6.93&&max.y<2.03)
+ console.log('Hippogriff joints, feathers, normals and wing span passed')
+}
 const bytes=gunzipSync(readFileSync(new URL('../assets/harry-head.bin',import.meta.url)))
 const {geo:portrait,lake:reflection}=decodePortrait(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength))
 const {position,part,shut,lift}=portrait.attributes
@@ -178,9 +205,27 @@ for(const name of Object.keys(portrait.attributes)){
 }
 console.log('Compact flight mesh attributes and lenses passed')
 
+// Use the same two approaches as the playable links.
+import {nave,impactRuns} from '../src/path.js'
+for(const [approach,path] of impactRuns){
+ pilotTest.guide(path);pilotTest.take();s.speed=0
+ s.keys.add('KeyW')
+ for(let i=0;i<120&&!s.impact;i++)pilotTest.update(1/60,i/60,false)
+ assert.equal(s.impact?.surface,'stone')
+ const contact=s.p.clone()
+ if(approach==='wall'){
+  assert.ok(s.speed<0&&s.impact.slip<.01)
+  simulate(['KeyW'],.15)
+  assert.ok(s.p.clone().sub(contact).dot(s.impact.normal)>1&&s.brace>.5)
+ }else{
+  assert.ok(s.speed>32&&s.airspeed>s.speed&&s.impact.slip>s.impact.closing)
+  simulate(['KeyW'],.15)
+  assert.ok(s.p.distanceTo(contact)>6&&Math.abs(s.sway)>.2)
+ }
+}
+console.log('Great Hall exterior rebound and sliding approaches passed')
 // Sweep a wide chase camera against both side walls and the trusses, then
-// let the player fly clear. Measure the camera, independently of the rider.
-import {nave} from '../src/path.js'
+// let the player fly clear. Measure the camera independently of the rider.
 camera.aspect=2.17
 for(const dir of [1,-1]){
  pilotTest.guide([nave(21,12),nave(21,12,dir*12)])
@@ -197,10 +242,22 @@ for(const dir of [1,-1]){
 }
 console.log('Wide camera clearance on turn, wall impact and reverse passed')
 
-import {frameBudget} from '../src/frameBudget.js'
+import {frameBudget,renderBudget} from '../src/frameBudget.js'
+import {twill} from '../src/quidditchKit.js'
 import {rooms,walkMaps} from '../src/rooms.js'
 import {shots} from '../src/roomViews.js'
 const tune=frameBudget()
+const wool=twill()
+assert.equal(wool,twill())
+assert.ok(wool.generateMipmaps&&wool.image.data.every(v=>v>0&&v<255),'Filter the yarns without clipping the weave')
+const desktop=(density,level)=>renderBudget(1440,900,density,false,level)
+assert.deepEqual(desktop(2,0),{output:2,scene:2880*1800})
+assert.deepEqual(desktop(1,0),{output:1,scene:2880*1800})
+assert.ok(desktop(2,1).scene<desktop(2,0).scene&&desktop(2,2).scene<desktop(2,1).scene)
+assert.equal(desktop(2,2).output,2)
+assert.ok(desktop(2,2).scene>=2880*1800/3)
+assert.ok(renderBudget(390,844,3,true,0).scene<=1100000)
+assert.ok(renderBudget(3840,2160,2,false,0).scene<=5600000)
 function runBudget(fps,seconds){
  let level
  for(let i=0;i<fps*seconds;i++)level=tune(1/fps)
@@ -208,6 +265,8 @@ function runBudget(fps,seconds){
 }
 assert.equal(runBudget(46,2),0)
 assert.equal(tune(3),0)
+const briefStall=frameBudget()
+for(let i=0;i<120;i++)assert.equal(briefStall(i===42?.37:1/60),0)
 assert.equal(runBudget(44,2),1)
 assert.equal(runBudget(30,3),2)
 assert.equal(runBudget(51,12),2)

@@ -10,7 +10,7 @@ await mkdir(out,{recursive:true})
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu','--ignore-gpu-blocklist','--disable-background-timer-throttling']})
 async function test(mobile,match){
  const name=(mobile?'phone':'desktop')+(match?'-match':'-flight'),errors=[]
- const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:900},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:mobile?2:1})
+ const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1440,height:900},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:Number(process.env.DPR)||(mobile?2:1)})
  if(slowdown>1){
   const client=await page.context().newCDPSession(page)
   await client.send('Emulation.setCPUThrottlingRate',{rate:slowdown})
@@ -38,7 +38,7 @@ async function test(mobile,match){
  await page.waitForFunction(()=>window.interactive,{},{timeout:60000})
  const start=await page.evaluate(()=>{
   const f=window.flight,gl=f.renderer.getContext()
-  return {ms:Math.round(window.interactive),browser:navigator.userAgent,renderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),resolution:f.pass.resolution}
+  return {ms:Math.round(window.interactive),browser:navigator.userAgent,renderer:gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL),resolution:f.pass.resolution,dpr:devicePixelRatio,canvas:[gl.drawingBufferWidth,gl.drawingBufferHeight]}
  })
  await page.waitForTimeout(500)
  await page.evaluate(()=>window.profiling=true)

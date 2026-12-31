@@ -10,7 +10,7 @@ const broom=[
  ...[1.34,2.03,2.72,3.39].map(z=>[0,-.49-.053*(z-.85)**2,z,.68])
 ]
 const kestrel=[
- [0,.05,-2.55,1.55],[0,.38,-3.65,1.25],[0,.31,-4.44,.97],
+ [0,.05,-2.55,1.55],[0,.72,-3.49,1.31],[0,.65,-4.24,.94],
  [0,-2.74,-1.76,1.54],[0,-3.94,-2.29,1.38],
  [0,-1.22,2,1.69],[0,-2.89,2.28,1.49],[0,-3.81,3.45,1.43],
  [0,-1.78,3.92,1.58],[0,-2.68,5.41,1.82]
@@ -40,7 +40,7 @@ export function flightClearance(){
   const margin=Math.min(4,1.2+Math.abs(speed)*.034)
   function blocked(f,extra){
    const width=12.55-3.55*f-6.25*f*f+extra
-   box.min.set(-width,-7.98+6.25*f-extra,-3+1.45*f-extra)
+   box.min.set(-width,-7.98+6.25*f-extra,-3.31+1.67*f-extra)
    box.max.set(width,6.32-5.05*f+extra,6.93+extra)
    return world.obstructed(p,quaternion,box)
   }

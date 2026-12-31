@@ -118,7 +118,7 @@ export function controls(flight,sound,light,overview,game){
    pin.style.left=((1+point.x)*50)+'%'
    pin.style.top=((1-point.y)*50)+'%'
   }
-  const {speed:v,auto,walk,heavy}=flight.state
+  const {airspeed:v,auto,walk,heavy}=flight.state
   hud.classList.toggle('aerial',aerial)
   hud.classList.toggle('walking',walk)
   show(loc,flight.state.playing?'House match':aerial?'Hogwarts':zone)

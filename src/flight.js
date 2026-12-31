@@ -2,33 +2,38 @@ import {Vector3 as V,MathUtils as M} from '../vendor/three.module.js'
 import {eyrie,traverse,track} from './path.js'
 import {interior} from './places.js'
 import {flightClearance} from './flightClearance.js'
+import {impacts} from './impact.js'
 import {lakeLevel} from './survey.js'
 const {sin,cos,atan2,max,min,abs}=Math
 const ease=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-dt*k))
 const diff=(a,b)=>atan2(sin(b-a),cos(b-a))
+const retained=(input,speed)=>M.clamp(speed,min(0,input),max(0,input))
 function forward(yaw,pitch,out){
  return out.set(-sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))
 }
 export function pilot(camera,rider,world,mount){
  const clearance=flightClearance()
  const p=new V(),dir=new V(),v=new V(),eye=new V(),arm=new V(),previous=new V(),look=new V()
- const keys=new Set(),stick={x:0,y:0,thrust:0,strafe:0},state={p,keys,stick,speed:0,reach:0,spread:0,bank:0,pitch:0,yaw:0,walk:false,heavy:false,beat:false,phase:0,glide:0,fold:0,contacts:0,auto:null,clock:0}
+ const keys=new Set(),stick={x:0,y:0,thrust:0,strafe:0},state={p,keys,stick,speed:0,reach:0,bank:0,pitch:0,yaw:0,walk:false,heavy:false,beat:false,phase:0,glide:0,fold:0,contacts:0,auto:null,clock:0}
  let tilt=0,steer=0,vert=0,slide=0,yaw=0,pitch=0,roll=0,boom=1,zoom=1,sweep=0,bias=0,follow=1,match=0,mountRatio=0,walkRatio=0,eyeLift=1,groundRush=0
+ const impact=impacts(state),step=new V()
  const bodyPitch=()=>state.pitch*.76+M.clamp(vert*.003,-.08,.08)
  const hull=(heavy=state.heavy)=>clearance.hull(heavy,state.yaw,bodyPitch(),state.bank)
  function guide(nodes=traverse){
+  impact.reset()
   state.landing?.cancel()
   const path=track(nodes)
-  state.auto=path;state.braking=false;state.reach=state.spread=0;state.clock=0;state.walk=false;state.heavy=nodes===eyrie;state.first=false;state.lock=false;state.fold=0;state.phase=0;state.glide=0;state.contacts=0;mountRatio=+state.heavy;walkRatio=0
+  state.auto=path;state.braking=false;state.reach=state.curl=state.shock=0;state.clock=0;state.walk=false;state.heavy=nodes===eyrie;state.first=false;state.lock=false;state.fold=0;state.phase=0;state.glide=0;state.contacts=0;mountRatio=+state.heavy;walkRatio=0
   path.at(0,p);path.at(.1,v).sub(p).normalize()
   yaw=state.yaw=atan2(-v.x,-v.z);pitch=state.pitch=Math.asin(v.y)
   sweep=nodes===eyrie?.505:nodes[0][0]===1730?1:0;bias=sweep;state.glance=+(sweep===1);follow=1;state.speed=nodes[0][3];tilt=steer=vert=slide=state.bank=roll=0;boom=zoom=eyeLift=1;groundRush=0
+  state.airspeed=abs(state.speed)
   keys.clear()
  }
  function kickoff(nodes){
   guide(nodes)
   bias=sweep=follow=0
-  state.speed=0;state.auto=null;state.first=true;state.lock=true
+  state.speed=state.airspeed=0;state.auto=null;state.first=true;state.lock=true
  }
  function take(){state.auto=null}
  function ride(){
@@ -48,7 +53,8 @@ export function pilot(camera,rider,world,mount){
    for(let i=0;i<45;i++){
     if(world.move(land,down,true)){
      if(land.y>lakeLevel+3&&Math.hypot(land.x-p.x,land.z-p.z)<.85){
-      state.walk=true;state.heavy=false;state.speed=vert=0;return true
+      impact.reset()
+      state.walk=true;state.heavy=false;state.speed=vert=slide=0;return true
      }
      break
     }
@@ -97,6 +103,7 @@ export function pilot(camera,rider,world,mount){
    steer=tilt=vert=slide=state.pitch=0
   }else{
    const prevYaw=state.yaw,prevPitch=state.pitch,prevVert=vert
+   if(!state.walk)impact.advance(dt)
    const pressed=(...arr)=>+arr.some(key=>keys.has(key))
    let turn=M.clamp(pressed('KeyA','ArrowLeft')-pressed('KeyD','ArrowRight')-stick.x,-1,1)
    const lift=M.clamp(pressed('KeyE','Space','Rise')-pressed('KeyQ','ShiftLeft','ShiftRight','Drop'),-1,1)
@@ -125,40 +132,59 @@ export function pilot(camera,rider,world,mount){
    state.pitch=ease(state.pitch,tilt,assist?11:walk||heavy?5.4:10.8,dt)
    const cruise=walk?12:room?20:heavy?63:78
    const lockSpeed=assist?M.clamp(dir.length()*.8+closing+23,43,82)*(1-.77*M.smoothstep(abs(error),.36,1.84)):cruise
-   const target=drive*lockSpeed*(drive<0?.48:fast?(state.playing?1.17:1.58):1)
-   const slowing=drive*state.speed<0
+   forward(state.yaw,walk?0:state.pitch,dir)
+   // As the rider folds over the grips, ease off only the thrust aimed
+   // back into the obstacle. Turning away or reversing works immediately.
+   const hit=state.impact
+   const pressure=hit&&hit.age<.38?M.smoothstep(hit.closing,15,64)*(1-M.smoothstep(hit.age,.09,.38)):0
+   const throttle=pressure?drive*(1-pressure*M.smoothstep(-Math.sign(drive)*dir.dot(hit.normal),.4,.93)):drive
+   const target=throttle*lockSpeed*(drive<0?.48:fast?(state.playing?1.17:1.58):1)
+   const slowing=throttle*state.speed<0
    const accel=state.braking?5.9:slowing?5.3:walk?9:room?4:heavy?1.04:assist&&drive?3.3:drive?1.65+1.7*(1-M.smoothstep(abs(state.speed),0,46)):1.34
    const gravity=walk?0:-sin(state.pitch)*min(1,max(0,state.speed*.09))*(heavy?57:71)
    state.speed=ease(state.speed,target+gravity/accel,accel,dt)
    if(!drive&&abs(state.speed)<.08)state.speed=0
    vert=ease(vert,lift*(room?14:heavy?25:37),k,dt)
    slide=ease(slide,stick.strafe*(room?11:21),k,dt)
-   forward(state.yaw,walk?0:state.pitch,dir)
    v.copy(dir).multiplyScalar(state.speed)
    v.x+=cos(state.yaw)*slide;v.z-=sin(state.yaw)*slide
    v.y+=walk?-18:vert
-   if(heavy){
-    const push=-cos(state.phase)*state.wingGain
-    v.y+=push*3.54;v.addScaledVector(dir,push*1.54)
-   }
-   v.multiplyScalar(dt)
+   const push=heavy?-cos(state.phase)*state.wingGain:0
+   if(push){v.y+=push*3.54;v.addScaledVector(dir,push*1.54)}
+   if(!walk)v.add(impact.drift)
+   step.copy(v).multiplyScalar(dt)
    const shape=walk?null:hull()
-   if(world.move(p,v,walk,heavy,shape)){
+   const blocked=world.move(p,step,walk,heavy,shape,walk?null:impact.contact)
+   if(blocked){
     state.contacts++
     // A narrow passage can fit the current attitude but not the proposed
     // turn. Keep the previous clear attitude until the rider backs out.
     if(shape&&world.hullContact?.(p,shape)){
      p.copy(previous)
      state.yaw=prevYaw;state.pitch=prevPitch;vert=prevVert
+     forward(state.yaw,state.pitch,dir)
     }
-    // Stop feeding thrust into a blocked handle. A glancing impact can
-    // still slide along the wall without losing the tangential speed.
-    if(!walk&&v.lengthSq()>1e-10){
-     const progress=arm.subVectors(p,previous).dot(v)/v.lengthSq()
-     if(progress<.45)state.speed*=min(Math.exp(-6*dt),Math.sqrt(max(0,progress)/.45))
+   }
+   if(!walk){
+    const hitSurface=blocked&&impact.respond(v,dir)
+    // Speedometer and wind follow the whole velocity, including sideways
+    // travel. Only the signed component along the broom drives the throttle.
+    state.airspeed=v.length()
+    if(hitSurface){
+     // The wing pulse is added afresh each step. Preserve the remaining
+     // control velocities so holding lift against a wall can't stack it
+     // on top of the same momentum in the next step.
+     if(push){v.y-=push*3.54;v.addScaledVector(dir,-push*1.54)}
+     vert=retained(vert,v.y)
+     slide=retained(slide,v.x*cos(state.yaw)-v.z*sin(state.yaw))
+     v.y-=vert;v.x-=slide*cos(state.yaw);v.z+=slide*sin(state.yaw)
+     state.speed=v.dot(dir)
+     // Off-axis momentum keeps moving in world space through a turn.
+     impact.drift.copy(v).addScaledVector(dir,-state.speed)
     }
    }
   }
+  if(auto||state.walk)state.airspeed=abs(state.speed)
   const amount=state.walk?.035:state.heavy?.4:.65
   state.bank=ease(state.bank,M.clamp(steer*.68,-1,1)*amount*min(1,.28+abs(state.speed)/37),auto||state.heavy?5.8:10.4,dt)
   yaw+=diff(yaw,state.yaw)*(1-Math.exp(-dt*(state.walk?15:state.first?13:auto||state.heavy?7.1:10.3)))
@@ -169,7 +195,7 @@ export function pilot(camera,rider,world,mount){
   state.beat=false
   for(let i=0;i<count;i++)go(dt/count,room,t)
   const {speed,bank,walk,heavy}=state
-  const rush=M.smoothstep(abs(speed),8,125)
+  const rush=M.smoothstep(state.airspeed,8,125)
   match=ease(match,+!!state.target,4.8,dt)
   mountRatio=ease(mountRatio,+heavy,4.6,dt)
   walkRatio=ease(walkRatio,+(walk&&!state.first),7.8,dt)
@@ -188,7 +214,11 @@ export function pilot(camera,rider,world,mount){
   const portrait=1-M.smoothstep(camera.aspect,.5,.91)
   // A slightly closer over-shoulder view eases out into the normal boom.
   const close=sweep===1?bias*(1-.84*portrait):0
-  const distance=state.first?0:(walk?10.35:12.6+rush*1.1-1.89*close+mountRatio*(10.6+22*portrait))*zoom
+  // Let the chase arm coast forward on a hard stop and extend once,
+  // without adding noise to the camera or bypassing the clearance tests.
+  const age=state.impact?.age
+  const compression=age<.75?state.impact.strength*max(0,state.impact.forward)*age*43*Math.exp(-8*age):0
+  const distance=state.first?0:(walk?10.35:12.6+rush*1.1-1.89*close-compression+mountRatio*(10.6+22*portrait))*zoom
   eye.copy(p);eye.y+=walk?1.8:1.04+match*1.28+mountRatio*1.4
   const liftLimit=world.boom(p,eye)
   eyeLift=min(liftLimit,ease(eyeLift,liftLimit,6,dt))
