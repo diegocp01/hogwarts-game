@@ -1,28 +1,57 @@
 // All lengths are in pitch space. The collision radii include the stitching
 // on the Quaffle and the outer edge of the raised rings on the Snitch.
 import {batch} from './loft.js'
+import {heelX,heelY,heelZ,sculpt,palmY,palmZ} from './gloves.js'
 import {Vector3,Quaternion,Euler,MathUtils as M} from '../vendor/three.module.js'
 export const quaffleRadius=.424,snitchRadius=.132
-const {sin,cos,sqrt,PI,max,min}=Math
-export const gripPad=-.171
-const palmHeight=.046,pad=.084,lead=.128
-const angles=new Euler(),gripping=new Quaternion(),receiving=new Quaternion()
-export const openAmount=k=>M.smoothstep(k,.025,.79)
-export function orientPalm(matrix,wrist,pitch,k,radius,side=1){
+const {sqrt,PI,max,min}=Math
+export const gripPad=-.14
+const angles=new Euler(),gripping=new Quaternion(),offset=new Vector3()
+// First uncurl the fingers around the wood, then lift and turn the palm.
+// The same parameter runs backwards to close around the handle again.
+const release=k=>M.smoothstep(k,0,.19)
+export const armReach=k=>M.smoothstep(k,.16,.98)
+export const openAmount=k=>M.smoothstep(k,.21,.79)
+export function orientPalm(matrix,center,pitch,k,radius,side=1){
  const open=openAmount(k)
- // Local +Y is the pad normal, -Z runs from the heel to the fingers.
+ // In a grip, X follows the shaft. Anchor the heel on the rider's side
+ // and swing the open hand about it, rather than twisting about the wood.
  gripping.setFromEuler(angles.set(pitch,side*PI/2,PI,'XYZ'))
- receiving.setFromEuler(angles.set(radius===quaffleRadius?-.39:-.26,.075,-.27,'YXZ'))
- return matrix.makeRotationFromQuaternion(gripping.slerp(receiving,open)).setPosition(wrist)
+ matrix.makeRotationFromQuaternion(gripping).setPosition(center)
+ if(open){
+  const large=radius===quaffleRadius
+  const roll=M.lerp(PI+pitch,large?-.27:.32,open)
+  offset.set(side*heelX,heelY,heelZ).applyQuaternion(gripping).multiplyScalar(1-open).add(center)
+  matrix.makeRotationFromEuler(angles.set((large?-.39:-.12)*open,M.lerp(PI/2,large?.075:.14,open),roll,'YXZ'))
+  matrix.setPosition(offset.sub(localHeel(k,side).applyMatrix4(matrix)))
+ }
+ if(k)matrix.elements[13]+=.245*M.smoothstep(k,.11,.37)*(1-M.smoothstep(k,.36,.88))
+ return matrix
 }
-// The gripping pose is centred on the wood. The forearm terminates
-// outside it at the heel. When open, the hand pivots about that heel.
-export function handHeel(out,palm,k){
- const open=openAmount(k)
- return out.set(0,-.176*(1-open),.112*(1-open)).applyMatrix4(palm)
+const local=new Vector3()
+function localHeel(k,side=1){
+ const closed=1-openAmount(k)
+ return local.set(side*heelX*closed,heelY*closed,heelZ*closed)
 }
+export function handHeel(out,palm,k,side=1){
+ return out.copy(localHeel(k,side)).applyMatrix4(palm)
+}
+// Once the reaching arm has been solved, follow the actual forearm. A
+// little extension at the wrist presents the Snitch without folding back.
+export function followWrist(matrix,elbow,wrist,k){
+ const t=M.smoothstep(k,.22,.79)
+ if(!t)return
+ const d=offset.subVectors(wrist,elbow).normalize()
+ const yaw=Math.atan2(-d.x,-d.z),pitch=Math.atan2(d.y,Math.hypot(d.z,d.x))
+ const roll=M.lerp(PI+.2,.21,openAmount(k))
+ angles.set(M.clamp(pitch-.30,-.61,.74),M.clamp(yaw,-.48,1.38),roll,'YXZ')
+ gripping.setFromRotationMatrix(matrix).slerp(target.setFromEuler(angles),t)
+ matrix.makeRotationFromQuaternion(gripping)
+ matrix.setPosition(offset.copy(wrist).sub(localHeel(k).applyQuaternion(gripping)))
+}
+const target=new Quaternion()
 export function seat(out,matrix,radius){
- return out.set(0,palmHeight+pad+radius,-lead).applyMatrix4(matrix)
+ return out.set(0,palmY+radius,palmZ).applyMatrix4(matrix)
 }
 // The hand yields in the direction of impact. Analytic critical damping
 // allows a replay to be scrubbed without integrating the spring a second time.
@@ -37,7 +66,7 @@ const delta=new Vector3()
 export function guard(point,center,normal,radius,scale=1){
  delta.subVectors(point,center).multiplyScalar(1/scale)
  const h=delta.dot(normal)
- const height=radius===quaffleRadius?.155:.09
+ const height=radius===quaffleRadius?.172:.09
  if(h>=height||h< -2*(.38+radius))return point
  const side=sqrt(max(0,delta.lengthSq()-h*h))
  const edge=max(0,side-.44)
@@ -51,52 +80,6 @@ export function guard(point,center,normal,radius,scale=1){
 export function supportGlove(parts){
  sculpt(parts,quaffleRadius,0,true,-1)
 }
-function sculpt({tube,oval},r,angle,shaft,side=1){
- const y=shaft?gripPad:palmHeight,z=shaft?0:-lead
- const leather=2,hide=0x44241b
- oval(0,y,z,.151,pad,.152,hide,leather,22,12)
- oval(0,y-.038,z+.021,.131,.067,.115,0x341a16,leather,16,9)
- for(let i=-1;i<=1;i++)tube([[-.056*i,y-.076,z+.084,.006],[-.062*i,y-.107,z+.01,.006],[-.075*i,y-.077,z-.07,.004]],0x885033,leather,7)
- for(let j=0;j<5;j++){
-  const thumb=j===4,d=j-1.5
-  const size=thumb?.044:.034-.002*max(0,d)
-  const path=[],seam=[]
-  // The pad of each finger rolls along its own small circle on the
-  // sphere. The opposed thumb wraps the inside edge on a separate plane.
-  for(let i=0;i<=10;i++){
-   const t=i/10,width=size*(1-.13*t+.055*cos(t*4*PI))*(i===10?.35:i===9?.86:1)
-   const offset=thumb?.046-.084*t:-d*(.067+.029*t*(r===quaffleRadius?1:1-angle))
-   const s=thumb?.63:.34
-   const reach=(thumb?.246:.288-.027*Math.abs(d))+(r===quaffleRadius?.068:0)
-   const shell=r+size+.004
-   const span=sqrt(max(.0001,shell*shell-offset*offset))
-   const a=s*min(1,.172/span)+t*min(1.96,reach/span)
-   let f=span*sin(a),h=r-span*cos(a)
-   if(shaft){
-    // Fingers come over the far side of the handle. Oppose them with
-    // a thumb on the wrist side, running back under the cylinder.
-    const phi=(thumb?.58:.38)+t*(thumb?2.16:3.41)
-    const distance=thumb?.137:.128
-    f=distance*sin(phi);h=-y-pad-distance*cos(phi)
-   }else{
-    f=M.lerp((thumb?.096:.06)+reach*t, f,angle)
-    h=M.lerp(-.055+.027*t+.063*t*t,h,angle)
-   }
-   // Palm up, fingers toward -Z: the right thumb is on +X.
-   const x=side*(shaft?(thumb?.09+.049*sin(t*PI*.78):-d*.065):thumb?f:offset)
-   const b=thumb?(shaft?f:offset):-f
-   // Bury the root in the palm, with the distal pads free to curl.
-   const base=shaft?0:1-M.smoothstep(t,0,.32)
-   path.push([x*(1-.22*base),y+pad+h-(.061+max(0,h))*base,z+b*(1-.28*base),width])
-   // Topstitch the backs of the leather fingers, away from the ball.
-   const phi=shaft?(thumb?.58:.38)+t*(thumb?2.16:3.41):angle*a
-   const lift=width+.0007
-   seam.push([x+(thumb&&!shaft?side*lift*sin(phi):0),y+pad+h-lift*cos(phi),z+b+(thumb?(shaft?1:0):-1)*lift*sin(phi),.0029])
-  }
-  tube(path,thumb?0x51291b:j%2?0x60331f:0x53271d,leather,10)
-  tube(seam.slice(3,10),0x905b39,leather,5)
- }
-}
 const library=new Map()
 export function gloveSurface(parts,radius){
  const first=parts.count()
@@ -104,9 +87,9 @@ export function gloveSurface(parts,radius){
  const length=(parts.count()-first)*3,start=first*3
  if(!library.has(radius)){
   const shapes=[]
-  for(let j=-1;j<=8;j++){
+  for(let j=-5;j<=8;j++){
    const b=batch()
-   sculpt(b,radius,max(j,0)/8,j<0)
+   sculpt(b,radius,max(j,0)/8,j<0,1,(j+5)/4)
    shapes.push(b.mesh(null).geometry.attributes)
   }
   library.set(radius,shapes)
@@ -114,11 +97,11 @@ export function gloveSurface(parts,radius){
  const shapes=library.get(radius)
  let previous=-1
  return (mesh,k,curl=0)=>{
-  const open=openAmount(k),u=1+8*M.clamp(curl,0,1)
-  const key=open<1?open:u
+  const open=openAmount(k)
+  const key=open<1?4*release(k)+open:5+8*M.clamp(curl,0,1)
   if(previous===key)return
   previous=key
-  const index=min(8,Math.floor(key)),f=key-index
+  const index=min(shapes.length-2,Math.floor(key)),f=key-index
   for(const name of ['position','normal']){
    const attr=mesh.geometry.attributes[name],data=attr.array
    const a=shapes[index][name].array,b=shapes[index+1][name].array

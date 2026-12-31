@@ -2,6 +2,7 @@
 // the wrist misses clipping at the thumb and the tips of curling fingers.
 import assert from 'node:assert/strict'
 import {Vector3 as V,Triangle,Matrix4} from '../vendor/three.module.js'
+import {gripRadius,wrapGrip} from '../src/gloves.js'
 import {batch} from '../src/loft.js'
 import {supportGlove,gloveSurface,quaffleRadius,snitchRadius,seat,give} from '../src/ballContact.js'
 import {quaffle,snitch} from '../src/matchBalls.js'
@@ -25,21 +26,52 @@ function glove(radius){
   return Math.sqrt(distance)-radius
  }
 }
-// In the palm frame a right hand opens with the thumb extending toward
-// +X. Check the real mesh, including its mirrored left supporting grip.
-const left=batch()
-supportGlove(left)
-const support=left.mesh(null).geometry
-support.computeBoundingBox()
-for(const radius of [quaffleRadius,snitchRadius]){
- const parts=batch(),animate=gloveSurface(parts,radius),mesh=parts.mesh(null)
- const g=mesh.geometry
- g.computeBoundingBox()
- assert.ok(g.boundingBox.max.x>g.boundingBox.min.x*-1,'Gripping thumb on wrong side')
- assert.ok(Math.abs(g.boundingBox.max.x+support.boundingBox.min.x)<.001,'Supporting grip must mirror the right')
- animate(mesh,1,0)
- g.computeBoundingBox()
- assert.ok(g.boundingBox.max.x>.3&&g.boundingBox.min.x>-.2,'Inverted receiving hand')
+// Inspect each digit separately. The minimum over a whole glove also
+// passes when just one knuckle touches and the rest of the hand floats.
+function measureGlove(radius,side){
+ const parts=batch(),starts=[],tube=parts.tube
+ parts.tube=(...args)=>{starts.push(parts.count());tube(...args)}
+ const animate=side<0?supportGlove(parts):gloveSurface(parts,radius)
+ const mesh=parts.mesh(null),{index,attributes:{position}}=mesh.geometry
+ // The last five lofts are the four fingers in order and the thumb.
+ const digits=starts.slice(-5),axis=new V()
+ function check(held){
+  const gaps=Array(6).fill(Infinity)
+  seat(center,new Matrix4(),radius)
+  for(let i=0;i<index.count;i+=3){
+   const a=index.getX(i)
+   const part=digits.filter(begin=>a>=begin).length
+   tri.setFromAttributeAndIndices(position,a,index.getX(i+1),index.getX(i+2))
+   // The projection of an end cap along the handle can be degenerate.
+   if(!held)tri.a.x=tri.b.x=tri.c.x=0
+   const origin=held?center:axis
+   const gap=tri.closestPointToPoint(origin,out).distanceTo(origin)-(held?radius:gripRadius)
+   if(Number.isFinite(gap))gaps[part]=Math.min(gaps[part],gap)
+  }
+  for(const g of gaps)assert.ok(g>=-1e-6&&g<(held?.003:.0015),'Glove clearance '+gaps.join(', '))
+ }
+ check(false)
+ if(side>0){
+  animate(mesh,1,0)
+  let thumb=-Infinity,pinky=Infinity
+  for(let i=digits[3];i<digits[4];i++)pinky=Math.min(pinky,position.getX(i))
+  for(let i=digits[4];i<position.count;i++)thumb=Math.max(thumb,position.getX(i))
+  assert.ok(thumb>.3&&pinky<-.1,'Inverted receiving hand')
+  animate(mesh,1,1)
+  check(true)
+ }
+}
+measureGlove(snitchRadius,-1)
+for(const radius of [quaffleRadius,snitchRadius])measureGlove(radius,1)
+for(const slope of [.139,.32]){
+ const parts=batch()
+ wrapGrip(parts,(z,r)=>[0,-.493-slope*z,z,r],-2.1,-.84,24,20)
+ const {position}=parts.mesh(null).geometry.attributes
+ for(let i=0;i<position.count;i++){
+  out.fromBufferAttribute(position,i)
+  const distance=Math.hypot(out.x,(out.y+.493+slope*out.z)/Math.hypot(1,slope))
+  assert.ok(Math.abs(distance-gripRadius)<1e-6,'Leather is not concentric with handle')
+ }
 }
 const large=glove(quaffleRadius),small=glove(snitchRadius)
 for(const [gap,radius,mesh,scale] of [

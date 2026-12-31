@@ -106,7 +106,7 @@ export function fixture(seed=317,competitive=true){
    const until=M.clamp(-force.dot(relative)/max(1,relative.lengthSq()),0,.14)
    force.addScaledVector(relative,until)
    const miss=force.length()
-   if(miss<1.38&&miss>.001)wish.addScaledVector(force,42*(1.38-miss)/miss)
+   if(miss<1.41&&miss>.001)wish.addScaledVector(force,42*(1.41-miss)/miss)
   }
   p.stun=max(0,p.stun-dt)
   if(p.stun>0)wish.multiplyScalar(.17)

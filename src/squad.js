@@ -1,3 +1,4 @@
+import {wrapGrip} from './gloves.js'
 import {teamFace} from './teamFaces.js'
 import {quaffle} from './matchBalls.js'
 import * as T from 'three'
@@ -25,15 +26,12 @@ export function squad(scene,lights){
  const boot=0x301819,tan=0x774123
  for(let i=0;i<13;i++){
   bone(i)
-  const green=i>=6,n=green?i-6:i,dye=green?0x086444:0xab2121,trim=green?0xd4e5da:0xf9b643
+  const green=i>=6,n=green?i-6:i,dye=green?0x194939:0x692729,trim=green?0xb4c5ba:0xc69755
   const face=skin[(i*5)%7],locks=hair[(i+3)%7],beater=n===4||n===5
   // Ash, willow twigs, bindings and leather saddle.
   const line=(z,r)=>[0,shaft(z),z,r]
-  tube(Array.from({length:47},(_,j)=>line(-3.31+j*.095,.067+.006*cos(j*.45))),0x8f4922,5,16)
-  for(let j=0;j<19;j++){
-   const z=-2.01+.055*j
-   tube([line(z,.075),line(z+.01,.083),line(z+.054,.078)],j%2?boot:0x452219,2,12)
-  }
+  tube(Array.from({length:47},(_,j)=>line(-3.31+j*.095,.064+.006*cos(j*.45))),0x845434,5,16)
+  wrapGrip(parts,line,-2.04,-.918,16,12)
   for(const z of [-3.284,-3.135,-2.084,-.948,.71]){
    tube([line(z,.071),line(z+.01,.089),line(z+.051,.09),line(z+.065,.071)],0xde9d44,1,16)
   }
@@ -45,7 +43,7 @@ export function squad(scene,lights){
   }
   for(const z of [.97,1.12,1.29])tube([line(z,.112*z+.068),line(z+.059,.113*z+.073)],0xe4aa57,1)
   saddle(tube,oval)
-  oval(0,.104,0,.432,.264,.33,0xc7ae8b,0,20,12)
+  oval(0,.104,0,.432,.264,.33,0x392f2e,0,20,12)
   tube([[0,.074,0,.475,.355],[0,.208,0,.491,.381],[0,.355,0,.45,.34]],dye,0,24,.027)
   bone(i+16)
   tube([[0,.128,0,.455,.39],[0,.44,-.146,.454,.36],[0,1,-.55,.563,.4],[0,1.31,-.717,.48,.27],[0,1.39,-.8,.2]],dye,0,28,.044)
@@ -76,7 +74,7 @@ export function squad(scene,lights){
    tube([[0,.048,0,.146],[0,-.082,0,.189],[0,-.221,0,.184],[0,-.68,0,.13],[0,-lower,0,.101]],boot,2,18)
    for(let j=0;j<9;j++){
     const a=j*2*PI/9
-    tube([[0,-.121,.19],[0,-.231,.183],[0,-.677,.131]].map(([,y,r])=>[r*cos(a),y,r*sin(a),.013]),0x56291a,2,6)
+    tube([[0,-.121,.19],[0,-.231,.183],[0,-.677,.131]].map(([,y,r])=>[r*cos(a),y,r*sin(a),.013]),0x3d302b,2,6)
    }
    for(const [y,r] of [[-.076,.199],[-.214,.196],[-.63,.151],[-.736,.138]]){
     tube([[0,y,0,r],[0,y-.049,0,r-.003]],0x391e16,2,18)
@@ -97,7 +95,7 @@ export function squad(scene,lights){
    // Hips and soles are fixed in the saddle frame. Knees flank the
    // straight handle and boots sit on the horizontal bars of the stirrups.
    bone(i)
-   tube([[s*.301,.075,.019,.199],[s*.404,-.243,-.204,.223],[s*.507,-.633,-.517,.199],[s*.551,-.878,-.653,.188]],0xc7ae8b,0,19,.035)
+   tube([[s*.301,.075,.019,.199],[s*.404,-.243,-.204,.223],[s*.507,-.633,-.517,.199],[s*.551,-.878,-.653,.188]],0x392f2e,0,19,.035)
    oval(s*.547,-.879,-.656,.184,.181,.193,boot,2)
    tube([[s*.551,-.87,-.638,.179],[s*.56,-.978,-.463,.19],[s*.558,-1.199,-.024,.146],[s*.55,-1.332,.373,.132]],boot,2,16)
    tube([[s*.56,-.982,-.474,.202],[s*.56,-1.014,-.41,.195]],tan,2)

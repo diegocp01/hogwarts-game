@@ -319,12 +319,27 @@ ${panes}
   color=vec3(.098,.125,.159);gain=1.;spec=.08;
  // No turf on the Hall meshes. Leave a texture unit for the bake on WebGL2.
  #ifndef BAKED
- }else if(id==39){
-  float blades=lum(texture2D(turf,tex*.12).rgb);
-  float strip=smoothstep(-.09,.09,sin(tex.x*.22));
-  color=mix(vec3(.153,.342,.134),vec3(.208,.394,.167),strip)*(.71+.67*blades+.21*patina);
-  color*=1.-.185*smoothstep(.76,1.,length(tex/vec2(215.,78.)));
-  gain=1.;spec=.05;
+ }else if(id==39||id==15){
+  // Lawns and pitch share the same mix of fresh, dry and trampled grass.
+  // Separate the scale of the irregular patches from the small blade tips.
+  vec2 field=pos.xz+vec2(patina,noise(pos.xz*.079))*1.62;
+  vec2 slant=mat2(.8,.6,-.6,.8)*field;
+  float sod=clamp(lum(texture2D(turf,slant*.038).rgb)-.29,-.095,.156);
+  float clumps=noise(field*.76+patina);
+  float straw=smoothstep(.12,.88,.66*patina+.34*clumps+sod*1.17);
+  color=mix(vec3(.483,.566,.336),vec3(.633,.656,.425),straw);
+  float grain=clamp(lum(texture2D(turf,field*.171).rgb)-.29,-.128,.19);
+  vec2 blades=slant*vec2(21.,8.);
+  float close=1.-smoothstep(.43,1.72,length(fwidth(blades)));
+  color*=1.+sod*.45+grain*1.12+.085*(clumps-.5)+.43*(noise(blades)-.5)*close;
+  if(id==39){
+   // Keep the mower's direction just visible through the patches.
+   color*=1.+.038*sin(tex.x*.22+.42*patina);
+   color*=1.-.12*smoothstep(.82,1.,length(tex/vec2(215.,78.)));
+   gain=1.;
+  }
+  color*=.78+.28*dusk;
+  spec=.012;
  #endif
  }else if(id==40){
   int dye=int(gain+.5);
@@ -404,14 +419,6 @@ ${panes}
   spec=.491-.31*wear;
   emission=vec3(.24,.176,.061)*smoothstep(.29,.72,reflect(-V,N).y)*(1.-wear);
  #endif
- #ifndef BAKED
- }else if(id==15){
-  vec2 sod=pos.xz*.124;
-  float turfNoise=lum(texture2D(turf,sod).rgb);
-  color=mix(vec3(.173,.214,.086),vec3(.449,.491,.214),patina)*(.4+1.21*turfNoise);
-  N=mapped(N,texture2D(rockN,sod).rgb*2.-1.,sod,.36);
-  spec=.013;
- #endif
  }else if(id==14){
   color=mix(vec3(.123,.197,.169),vec3(.285,.324,.181),attrib.w)*(.75+patina*.5);spec=.012;
  }
@@ -427,6 +434,9 @@ ${panes}
  float hemi=.79+.32*N.y;
  float facing=pow(1.-sat(dot(V,N)),4.);
  vec3 shade=ambient*hemi*occ+direct*nDot*lit;
+ // Skylight bounced from the pitch keeps grass and chalk legible under
+ // the stands. Leave the night illumination to the field lamps.
+ if(id==39||id==15||id==42)shade+=vec3(.172,.126,.043)*(1.-lit)*(1.-night);
  #ifdef WINDOW_FIELD
  // Diffuse skylight, independent of screen-space depth. Read into the air
  // on the outward side of the wall, fading to open sky at the grid edge.

@@ -90,3 +90,26 @@ bash tools/trailer/replace-match.sh Hogwarts-First-Flight-Quidditch-4K.mp4 \
 The script requires a new output name. It encodes the 660 changed frames and copies the surrounding video and the complete audio stream. Source recordings, scratch frames and exports stay outside Git.
 
 The match update used local Chrome on Apple M5 Metal. The game finished 160–10 at 18.35 seconds. All 2,130 frames decoded. The H.264 packet hashes differed only at frames 1353–2012 and the AAC stream matched exactly.
+
+## Refresh the riding kit and pitch
+
+The source for this cut is the 2,130-frame Hoops master. Use Chrome, Playwright and FFmpeg as above. Use the same simulation seed for the cinematic and HUD passes. The cinematic capture steps through the complete sequence, saving only the required shots.
+
+```sh
+npm run build
+stage=$(mktemp -d)
+node tools/trailer/stage.mjs "$stage/hud" --hud
+node tools/trailer/stage.mjs "$stage/cine"
+(cd "$stage/hud" && node play.mjs)
+(cd "$stage/cine" && FIRST=0 LAST=13 node record.mjs --kit-cut)
+bash tools/trailer/replace-kit.sh Hogwarts-First-Flight-Hoops-4K.mp4 \
+  "$stage/hud/takes" "$stage/cine/kit" Hogwarts-First-Flight-Grip-4K.mp4
+```
+
+The edit uses 530 tracking frames and 716 HUD frames. The two original player recordings keep the old geometry. A local colour correction targets saturated scarlet on the rider in these 442 frames. The empty interiors at frames 457–781 and night ending at 2013–2129 pass through together with the entire soundtrack. Frame numbering starts at zero. Check the grip at 0:47.93, the match result at 1:02.50 and the replay at 1:05.80.
+
+The 4K captures ran in local Chrome on Apple M5 Metal. The recorded match finished 160–10, with a catch at 18.35 seconds of match time. The [assembled rig check](../check-grips.mjs) sampled 243 poses in the live game. The largest angle between the cuff and forearm in the opening turn was 16.3°. At 80–100% of the reach, the largest angle between hand and forearm was 17.2° in third person and 16.3° in first person. These measurements use the rig axes before perspective projection.
+
+With `npm start` running, execute `node tools/check-grips.mjs` in a second terminal. The test uses the same Playwright and Chrome setup as the recorder. It sweeps the actual hand vertices past the centreline of the grip. The separate `npm test` suite checks the triangles for each finger at rest and during ball contact.
+
+The 71-second release was checked by decoding all 2,130 frames, comparing the 442 retained video packets and full AAC stream with the previous master, and playing the export at 21 positions in Chrome. The presentation timestamps and preserved content matched. [Matched frames from both exports](../../review/grip-comparison.jpg) show the opening, first-person grip and result.

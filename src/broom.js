@@ -2,11 +2,11 @@
 // -Z points to the nose. A single axis runs from the ferrule through
 // both hands, below the saddle and into the bound brush.
 import {Vector3 as V,MathUtils as M,Quaternion,Euler,Matrix4} from '../vendor/three.module.js'
-import {orientPalm,handHeel,quaffleRadius,snitchRadius} from './ballContact.js'
+import {armReach,orientPalm,followWrist,handHeel,quaffleRadius,snitchRadius} from './ballContact.js'
 const slope=.32
 export const shaft=z=>-.493-slope*z
 export const gripAngle=Math.atan(slope)
-export const gripZ=side=>side<0?-1.68:-1.34
+export const gripZ=side=>side<0?-1.75:-1.26
 export const upper=.82,lower=.87,rows=9
 const {sin,cos,sqrt,min,max}=Math
 export function saddle(tube,oval,hero=false){
@@ -84,8 +84,9 @@ export function riderRig(){
     if(beater)wrist.set(.936+.312*k,.434+.481*k,-1.307-.416*k)
     else{
      const shock=p.shock||0
-     wrist.lerp(tmp.set(.869,1.038-shock*.63,-2.134+shock),k)
-     wrist.x+=.213*sin(k*Math.PI)
+     const extended=armReach(k)
+     wrist.lerp(tmp.set(.869,1.038-shock*.63,-2.134+shock),extended)
+     wrist.x+=.213*sin(extended*Math.PI)
     }
    }
    const hand=frames[i+2]
@@ -94,11 +95,12 @@ export function riderRig(){
     hand.makeRotationFromEuler(angles.set(1.14-.73*k,-.33-.45*k,-.35,'YXZ')).setPosition(wrist)
    }else{
     orientPalm(hand,wrist,gripAngle,k,p.id===12?snitchRadius:quaffleRadius,side)
-    handHeel(wrist,hand,k)
+    handHeel(wrist,hand,k,side)
     target.copy(wrist)
     solve(i,side)
     // If the arm is at full stretch, carry the glove along with its wrist.
     hand.setPosition(tmp.setFromMatrixPosition(hand).add(wrist).sub(target))
+    if(p.id===12&&k)followWrist(hand,joint,wrist,k)
    }
   }
   for(let j=1;j<rows;j++)frames[j].premultiply(base)

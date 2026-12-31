@@ -108,7 +108,7 @@ function checkRig(p){
   for(const [i,length] of [[b,upper],[b+1,lower]]){
    one.set(0,-length,0).applyMatrix4(frames[i])
    const reach=side<0?0:Math.max(p.reach,p.present||0)
-   if(i===b+1&&(side<0||p.id%6<4))handHeel(two,wrist,reach)
+   if(i===b+1&&(side<0||p.id%6<4))handHeel(two,wrist,reach,side)
    else two.setFromMatrixPosition(frames[i+1])
    assert.ok(one.distanceTo(two)<1e-6,'Disconnected elbow or wrist')
   }

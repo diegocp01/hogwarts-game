@@ -1,11 +1,12 @@
+import {wrapGrip} from './gloves.js'
 // Harry in the Quidditch kit from the supplied photographs.
 // Rigid parts share a palette of joint matrices. A separate surface carries
 // the robe from the rider’s shoulders over the broom or the saddle.
 import {batch,pleating} from './loft.js'
-import {supportGlove,handHeel,orientPalm,gloveSurface,seat,snitchRadius} from './ballContact.js'
+import {armReach,openAmount,supportGlove,followWrist,handHeel,orientPalm,gloveSurface,seat,snitchRadius} from './ballContact.js'
 import {shaft,gripAngle,gripZ,saddle} from './broom.js'
 import {robeClearance} from './flightClearance.js'
-import {shirtMark,twill} from './quidditchKit.js'
+import {shirtMark,twill,grainMap,bracer,kit} from './quidditchKit.js'
 import {clearGlass} from './riderHead.js'
 import * as T from 'three'
 import {shadowGLSL} from './shadows.js'
@@ -15,13 +16,14 @@ const {sin,cos,PI,min,max,sqrt,exp,abs}=Math, tau=2*PI
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 const lerp=(a,b,u)=>a+(b-a)*u
 const cloth=0,gilt=1,leather=2,skin=3,ash=5,mantle=7
-const robe=0x731920,red=0x8a1e22,wine=0x4c101a,ochre=0xe1a049,light=0xfad594,gold=0xe7a846,hide=0x361b16,breeches=0xb19b79
+const {robe,red,wine,trim:ochre,brass:gold,hide,trousers:breeches}=kit
+
 
 export function embroidery(lights,pose){
  const sun=lights.sun||{value:V(.2,.42,1).normalize()}
  return new T.ShaderMaterial({
   side:T.DoubleSide,
-  uniforms:{...lights,sun,shirt:{value:shirtMark()},weave:{value:twill()},blink:{value:0},gaze:{value:0},lookBack:{value:0},pose:{value:pose},night:lights.night||{value:0},dusk:lights.dusk||{value:.65}},
+  uniforms:{...lights,sun,shirt:{value:shirtMark()},weave:{value:twill()},hideGrain:{value:grainMap()},blink:{value:0},gaze:{value:0},lookBack:{value:0},pose:{value:pose},night:lights.night||{value:0},dusk:lights.dusk||{value:.65}},
   vertexShader:`
    attribute vec3 dye;
    attribute vec3 shut;
@@ -72,7 +74,7 @@ export function embroidery(lights,pose){
    #endif
    uniform vec3 sun;
    uniform float night,dusk;
-   uniform sampler2D shirt,weave;
+   uniform sampler2D shirt,weave,hideGrain;
    uniform float gaze,blink;
    varying vec3 P,N,C;
    varying vec2 st;
@@ -102,6 +104,26 @@ export function embroidery(lights,pose){
      c*=.77+.26*smoothstep(-.18,.1,band)+.37*exp(-18.*abs(band-.06));
     }else if(id==2){
      shine=.23;gloss=39.;sheen=.11;c*=1.+.105*grain;
+    }else if(id==15||id==16){
+     // Oiled walnut leather. The hide wears lighter along the folded
+     // edges, with paler pores in the parts that catch the light.
+     vec2 leatherUV=st*(id==16?vec2(2.,1.3):vec2(.94,.77));
+     vec3 nap=texture2D(hideGrain,leatherUV).rgb;
+     float across=abs(sin(6.283*st.x));
+     float seam=stitch(across-.47,.034)*smoothstep(.04,.15,st.y)*(1.-smoothstep(.73,.9,st.y));
+     float edging=1.-smoothstep(.0,.11,min(st.y,1.-st.y));
+     float pale=id==15?seam*.54:edging*.36;
+     c*=.91+.43*(nap.r-.5)+.35*(nap.g-.5);
+     if(id==15)c*=.66+.34*across;
+     c+=vec3(.105,.075,.041)*(nap.b*(.55+pale)+pale);
+     shine=.105+.092*nap.g;gloss=19.+16.*nap.r;sheen=.114;
+    }else if(id==14){
+     float lap=st.y*14.+st.x;
+     float edge=fract(lap);
+     float aa=max(.002,fwidth(lap));
+     float level=1.-smoothstep(.16,.51,aa);
+     c*=1.+.125*grain+level*(.14*sin(6.283*edge)-.49*stitch(edge-.1,.044)+.19*stitch(edge-.18,.026));
+     shine=.15;gloss=29.;sheen=.1;
     }else if(id==8){
      // Iris, limbal ring, pupil and a small sky reflection. Retain the
      // lid shadow at shallow angles, including the opening look back.
@@ -143,7 +165,11 @@ export function embroidery(lights,pose){
     }else{
      vec2 repeatUV=st*(id==7?vec2(1.86,4.78):vec2(1.44,1.18));
      vec2 yarn=texture2D(weave,repeatUV).rg-.5;
-     c*=1.+.29*yarn.r;
+     c*=1.+.38*yarn.r;
+     if(id==0||id==7||id==12){
+      vec3 thread=texture2D(hideGrain,repeatUV*vec2(1.1,.74)).rgb;
+      c*=1.+.16*(thread.r-.5)+.18*(thread.g-.5);
+     }
      // Wool has a broad, coloured sheen. Keep the warm glint for trim.
      shine=.024;gloss=11.;sheen=.085;
      #ifdef SQUAD
@@ -168,7 +194,7 @@ export function embroidery(lights,pose){
       c*=1.-.22*seam-.24*stitch(hem-.052,.004);
       c*=.72+.28*smoothstep(.014,.019,hem);
       c+=vec3(.13,.054,.026)*stitch(hem-.061,.0028)*stitches;
-      c=mix(c,vec3(.76,.448,.148)*(1.+.39*yarn.g),piping);
+      c=mix(c,vec3(.59,.401,.184)*(1.+.39*yarn.g),piping);
       shine+=.115*piping;
       // Compensate for the changing width where the pleats begin to open.
       vec2 printUV=vec2(.5+(st.x-.5)*(1.+smoothstep(.30,.365,st.y)*.37),(st.y-.106)/.302);
@@ -178,7 +204,7 @@ export function embroidery(lights,pose){
       float below=texture2D(shirt,printUV+bevel).a;
       c*=1.-.48*above;
       float threadLight=.96+.23*yarn.g+.21*(below-above);
-      c=mix(c,vec3(.96,.698,.293)*threadLight,smoothstep(.065,.935,ink));
+      c=mix(c,vec3(.855,.63,.337)*threadLight,smoothstep(.065,.935,ink));
       shine+=.14*ink;
      }
     }
@@ -198,7 +224,9 @@ export function embroidery(lights,pose){
      light+=direct*lit*vec3(.067,.025,.016)*(1.-smoothstep(.01,.66,abs(facing)));
      light=mix(light,airy+direct*lit*.32,.105);
     }
-    vec3 glint=lit*direct*sparkle;
+    bool worn=id==14||id==15||id==16;
+    if(worn)light=mix(light,vec3(dot(light,vec3(.3,.55,.15))),.52);
+    vec3 glint=lit*(worn?mix(direct,vec3(.79,.825,.9),.67):direct)*sparkle;
     ${lights.torches?'lightFromLamps(P,n,n,v,shine,gloss,light,glint);':''}
     vec3 color=c*light+glint;
     color+=pow(rim,2.85)*sheen*(sky+direct*lit*sat(.32+facing));
@@ -210,17 +238,14 @@ export function embroidery(lights,pose){
 }
 
 function makeBroom(mat,random){
- const {tube,oval,mesh}=batch()
+ const parts=batch(),{tube,oval,mesh}=parts
  // Straight ash shaft, ferrules and spiral leather grip.
  const height=shaft
  const line=(z,r)=>[0,height(z),z,r]
  const handle=[]
- for(let i=0;i<=38;i++)handle.push(line(lerp(-3.21,1.3,i/38),.069+.01*cos(i*.23)))
- tube(handle,0x8b4822,ash,16)
- for(let i=0;i<22;i++){
-  const z=-2.12+.057*i
-  tube([line(z,.079),line(z+.013,.088),line(z+.056,.081)],i%2?0x4c281f:hide,leather)
- }
+ for(let i=0;i<=38;i++)handle.push(line(lerp(-3.21,1.3,i/38),.063+.007*cos(i*.23)))
+ tube(handle,0x895836,ash,16)
+ wrapGrip(parts,line,-2.115,-.84,24,20)
  for(const z of [-3.18,-3.02,-2.14,-.87,.65,.76]){
   tube([line(z,.073),line(z+.015,.096),line(z+.053,.096),line(z+.066,.075)],gold,gilt,16)
  }
@@ -259,7 +284,7 @@ function makeUniform(mat){
  // triangular opening above the belt and under the wide elbow cuffs.
  tube([[0,.006,0,.525,.343],[0,.27,0,.486,.358],[0,.40,0,.417,.32],[0,.51,0,.41,.32],[0,.555,0,.458,.338],[0,.63,0,.458,.335],[0,.8,0,.457,.302],[0,1.12,0,.506,.314],[0,1.29,0,.552,.291],[0,1.421,0,.58,.248],[0,1.502,0,.483,.213],[0,1.574,0,.246,.171]],robe,cloth,40,.045)
  tube([[0,1.38,0,.18],[0,1.54,0,.165],[0,1.61,.006,.147],[0,1.676,.009,.144],[0,1.734,.008,.15],[0,1.79,.002,.164]],0xc5896e,skin,36)
- tube([[0,.397,0,.434,.349],[0,.483,0,.428,.346]],0x532825,leather,32)
+ tube([[0,.397,0,.434,.349],[0,.483,0,.428,.346]],0x302422,leather,32)
  oval(0,.435,-.351,.088,.051,.018,0xb37934,gilt,12)
  tube([[0,1.22,-.192,.041,.16],[0,1.462,-.183,.207,.152],[0,1.548,-.14,.206,.119]],wine,cloth,22)
  for(const s of [-1,1]){
@@ -280,14 +305,14 @@ function makeUniform(mat){
  tube([[.317,1.062,-.324,.009],[.354,1.082,-.318,.008],[.348,1.126,-.315,.006]],ochre,cloth,7)
  // Rolled, double-sided hood gathered against the back of the neck.
  // The curved lip surrounds an inset, darker lining between the shoulders.
- tube([[0,1.066,.39,.065,.048],[0,1.095,.382,.206,.092],[0,1.216,.361,.351,.137],[0,1.375,.351,.399,.149],[0,1.478,.291,.385,.172],[0,1.519,.248,.346,.162]],0x5d1310,cloth,34,.063)
+ tube([[0,1.066,.39,.065,.048],[0,1.095,.382,.206,.092],[0,1.216,.361,.351,.137],[0,1.375,.351,.399,.149],[0,1.478,.291,.385,.172],[0,1.519,.248,.346,.162]],wine,cloth,34,.063)
  for(let j=0;j<3;j++){
   const rim=[]
   for(let i=0;i<=26;i++){
    const t=i/26*PI,x=.345*cos(t),a=sin(t)
    rim.push([x*(1+.16*a),1.515-.202*a*a-.072*j*a+.024*sin(t*6)*a, .02+(.533-.033*j)*a,.021+.029*a])
   }
-  tube(rim,j===0?0x98231c:robe,cloth,11,.058)
+  tube(rim,j===0?red:robe,cloth,11,.058)
   if(j===0)tube(rim.map(([x,y,z])=>[x,y+.036,z+.023,.009]),ochre,cloth,7)
  }
  for(const side of [-1,1]){
@@ -314,16 +339,7 @@ function makeUniform(mat){
   tube([[0,-.539,0,.173],[0,-.74,0,.161],[0,-.828,0,.158],[0,-.89,0,.115]],wine,cloth,18,.041)
   bone(base+1)
   tube([[0,.112,0,.071],[0,.035,0,.156],[0,-.063,0,.162],[0,-.164,0,.165],[0,-.219,0,.154],[0,-.349,0,.142],[0,-.613,0,.106],[0,-.749,0,.101]],wine,cloth,18,.048)
-  // Fluted hide bracers, rolled binding and riveted straps.
-  tube([[0,-.063,0,.169],[0,-.115,0,.199],[0,-.22,0,.192],[0,-.55,0,.143],[0,-.713,0,.131],[0,-.756,0,.119]],hide,leather,22,.015)
-  for(let j=0;j<11;j++){
-   const a=j*tau/11
-   tube([[0,-.142,0,.191],[0,-.222,0,.188],[0,-.615,0,.134],[0,-.695,0,.128]].map(([,y,,r])=>[r*cos(a),y,r*sin(a),.017]),0x4e2920,leather,8)
-  }
-  for(const [y,r] of [[-.097,.205],[-.235,.204],[-.61,.153],[-.697,.148]]){
-   tube([[0,y,0,r],[0,y-.037,0,r-.003]],0x321c18,leather,18)
-   oval(s*r,y-.018,0,.012,.014,.014,0xb78248,gilt,7,4)
-  }
+  bracer(parts,s)
   bone(base+2)
   if(s>0)grasp=gloveSurface(parts,snitchRadius)
   else supportGlove(parts)
@@ -333,13 +349,13 @@ function makeUniform(mat){
   tube([[0,.079,0,.087],[0,0,0,.148],[0,-.213,0,.142],[0,-.355,0,.148],[0,-.689,0,.11]],0xb2a284)
   tube([[0,-.196,0,.173],[0,-.253,0,.177],[0,-.318,0,.159],[0,-.491,0,.166],[0,-.803,0,.128],[0,-.954,0,.114],[0,-.989,0,.128],[0,-1.055,0,.111],[0,-1.169,0,.138],[0,-1.276,0,.149]],0x351c16,leather,16,.021)
   for(const [y,r] of [[-.221,.18],[-.333,.176],[-1.062,.145]]){
-   tube([[0,y,0,r],[0,y-.048,0,r]],0x522c1d,leather,16)
+   tube([[0,y,0,r],[0,y-.048,0,r]],0x342a25,leather,16)
    oval(i?.98*r:-.98*r,y-.021,0,.014,.038,.052,gold,gilt,8,6)
   }
   bone(14+i)
   for(let j=0;j<2;j++){
    const y=-1.27-j*.097
-   tube([[0,y,.173,.105,.082-j*.048],[0,y,.113,.142,.114-j*.068],[0,y,-.103,.15,.121-j*.084],[0,y-.022,-.309,.159,.099-j*.063],[0,y-.032,-.481,.117,.076-j*.042],[0,y-.032,-.534,.051,.037-j*.018]],j?0x251d24:0x502a1f,leather,16)
+   tube([[0,y,.173,.105,.082-j*.048],[0,y,.113,.142,.114-j*.068],[0,y,-.103,.15,.121-j*.084],[0,y-.022,-.309,.159,.099-j*.063],[0,y-.032,-.481,.117,.076-j*.042],[0,y-.032,-.534,.051,.037-j*.018]],j?0x251d24:0x2b2121,leather,16)
   }
  }
  return {body:mesh(mat),grasp}
@@ -484,7 +500,9 @@ export function makeRider(lights,portrait){
   mat.uniforms.blink.value=max(exp(-(((blink-.16)/.052)**2)),min(1,1.3*(brace*brace+sway*sway)))
   mat.uniforms.lookBack.value=turn
   mat.uniforms.gaze.value=(eyeTarget??.0115*turn)-.002*bank+.0013*sin(1.84*t)
-  const lean=walk?-.056-gait*.071:(heavy?-.233:-.347-.373*wind+.016*sin(t*2.45)+turn*.355*wind)-.37*brace
+  // Keep the rear shoulder within arm's reach when looking behind.
+  // The head can turn farther than the torso without losing the grip.
+  const lean=walk?-.056-gait*.071:(heavy?-.233:lerp(-.347-.373*wind,-.4,turn)+.016*sin(t*2.45))-.37*brace
   const leanSide=walk?.043*gait*sin(stride):.175*bankLag+.2*sway
   origin.set(0,bob,0)
   rotate(13,0,0,0,origin)
@@ -492,27 +510,31 @@ export function makeRider(lights,portrait){
   // The body twists above the hips as Harry checks over his shoulder.
   if(turn)pose[1].multiply(spine.makeRotationY(-.823*turn))
   origin.set(0,1.548,-.073).applyMatrix4(pose[1])
-  rotate(2,-.083-.058*wind-.29*pitch+.017*sin(t*3.36)+.095*turn-.39*brace,.59*bank+.073*sin(t*1.028)-2.136*turn,-.22*bankLag+.049*turn+.28*sway,origin)
+  rotate(2,-.083-.058*wind-.29*pitch+.017*sin(t*3.36)+.063*turn-.39*brace,.59*bank+.073*sin(t*1.028)-2.136*turn,-.22*bankLag+.049*turn+.28*sway,origin)
   for(let i=0;i<2;i++){
    const base=3+i*5,s=i*2-1
    origin.set(.524*s,1.368,.001).applyMatrix4(pose[1])
+   // Drop the near shoulder as the head turns over it.
+   if(s>0){origin.y-=.126*turn;origin.z-=.121*turn}
    if(walk){
     const sway=s*gait*cos(stride)
     end.set(s*.652,-.183+bob+.134*sway*sway,.53*sway-.116)
     orientPalm(pose[base+2],end,0,0,snitchRadius,s)
    }else{
-    const z=heavy?-.973:gripZ(s)+.154*turn
+    const z=heavy?-.973:gripZ(s)+.196*turn
     end.set(heavy?s*.273:0,heavy?.36:shaft(z),z)
-    if(s===1&&turn){
-     const free=turn*(2-turn)
-     end.lerp(tmp.set(.767,.11,-.694),free)
-     end.x+=.158*sin(PI*free)
-    }
-    if(s===1&&reach)end.lerp(tmp.set(.87,1.075-.62*shock,-2.19+shock),reach)
+    if(s===1&&reach)end.lerp(tmp.set(.87,1.075-.62*shock,-2.19+shock),armReach(reach))
     orientPalm(pose[base+2],end,heavy?-.249:gripAngle,heavy||s<0?0:reach,snitchRadius,s)
+    // Local X is the shaft. Roll the fist until the cuff lines up with
+    // the incoming forearm, then solve the elbow from that wrist.
+    if(!heavy){
+     const roll=s<0?.85:(1+.2*turn)*(1-openAmount(reach))
+     pose[base+2].multiply(spine.makeRotationX(roll))
+    }
    }
-   handHeel(end,pose[base+2],walk||heavy||s<0?0:reach)
+   handHeel(end,pose[base+2],walk||heavy||s<0?0:reach,s)
    limb(base,origin,end,.81,.816,s*.91,-.253,1)
+   if(s>0&&reach&&!walk&&!heavy)followWrist(pose[base+2],joint,end,reach)
    origin.set(s*(walk||heavy?.251:.302),.113+bob,0)
    if(walk){
     const reach=gait*s*cos(stride)
