@@ -9,6 +9,10 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright')
 const preview=process.argv.includes('preview')
 const local=process.platform==='darwin'
 const first=Number(process.env.FIRST||0),last=Number(process.env.LAST||14)
+// Render only the section of the cinematic that the gameplay edit uses.
+// Still advance the game clock through every omitted tick.
+const mountCut=process.argv.includes('--mount-cut')
+if(mountCut&&(first!==7||last!==8||preview))throw Error('Use FIRST=7 LAST=8 for --mount-cut')
 const movie='part-'+first+'.mp4'
 const width=Number(process.env.WIDTH)||(preview?864:3840),height=width*9/16
 const dir=preview?'preview':'out'
@@ -59,7 +63,7 @@ try{
   ff.stdin.on('error',e=>console.error(e.message))
  }
  const start=Date.now()
- const data=await page.evaluate(async ({preview,first,last})=>{
+ const data=await page.evaluate(async ({preview,first,last,mountCut})=>{
   const {reel:shots,out,fps,begin,tick,events,info}=window.reel
   let sent=Promise.resolve(),n=0,expected=0
   for(const [i,shot] of shots.entries()){
@@ -67,10 +71,11 @@ try{
    await begin(i)
    const count=Math.round(shot.seconds*fps)
    if(i<first){for(let k=0;k<count;k++)tick(false);continue}
-   expected+=preview?4:count
+   const from=mountCut&&i===7?4:0,to=mountCut&&i===8?47:count
+   expected+=preview?4:to-from
    const snaps=[.04,.34,.66,.95].map(t=>Math.floor(count*t))
    for(let j=0;j<count;j++){
-    const take=!preview||snaps.includes(j)
+    const take=j>=from&&j<to&&(!preview||snaps.includes(j))
     tick(take)
     if(!take)continue
     if(j%24===0)window.gc?.()
@@ -86,7 +91,7 @@ try{
   }
   await sent
   return {n,expected,events,length:info().time}
- },{preview,first,last})
+ },{preview,first,last,mountCut})
  console.log('FRAMES',frames,'SECONDS',(Date.now()-start)/1000)
  if(ff){
   const closed=once(ff,'close')

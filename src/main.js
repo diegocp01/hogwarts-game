@@ -1,13 +1,14 @@
 import {exteriorLayer as exterior} from './shadows.js'
 import {movingStair} from './movingStair.js'
 import {chimney} from './chimney.js'
-import {hutApproach,impactRuns} from './path.js'
+import {eyrie,hutApproach,impactRuns} from './path.js'
 import {hutPoint} from './hutSite.js'
 import {frameBudget,renderBudget} from './frameBudget.js'
 import {roomLighting} from './roomLighting.js'
 import {hallUV} from './hallUV.js'
 import {lite} from './quality.js'
 import {gauntlets} from './gauntlets.js'
+import {loadHippogriff} from './plumage.js'
 import {makeHippogriff} from './hippogriff.js'
 import {crowd} from './pitch.js'
 import {chase} from './snitch.js'
@@ -52,11 +53,11 @@ function size(){
 size();addEventListener('resize',size)
 // Overlap downloads with deterministic geometry and collision indexing.
 const worker=startSky()
-const resources=Promise.all([lighting(scene,renderer),loadPortrait()])
+const resources=Promise.all([lighting(scene,renderer),loadPortrait(),loadHippogriff()])
 assemble()
 const model=takeParts(),windows=windowField(model,worker)
 const roofs=roofMap(),torches=lightField()
-const [lights,portrait]=await resources
+const [lights,portrait,plumage]=await resources
 const u=lights.uniforms
 u.torches={value:torches}
 let total=0
@@ -102,7 +103,7 @@ lights.bake()
 const water=lake(scene,renderer,lights,lakeLevel),fire=flamePass(renderer,camera,lights)
 const smoke=chimney(scene,lights),hutAnchor=new T.Vector3(...hutPoint(0,25,0)),pin=new T.Vector3()
 const pass=finishPass(renderer,camera,scene,lights,fire,true)
-const mount=makeHippogriff(u)
+const mount=makeHippogriff(u,plumage)
 solid.ground=roofs.height
 const rider=makeRider(u,portrait),flight=pilot(camera,rider,solid,mount),s=flight.state
 const debris=impactEffects(scene,u.night)
@@ -143,7 +144,7 @@ else if(!inspect&&impactRuns.has(params.get('impact'))){
  flight.guide(impactRuns.get(params.get('impact')))
  flight.take()
  s.speed=s.airspeed=0
-}
+}else if(!inspect&&!runBenchmark&&params.has('hippogriff'))flight.guide(eyrie)
 function frame(dt){
  clock+=dt
  if(inspect)inspect(clock,dt)

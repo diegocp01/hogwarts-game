@@ -44,7 +44,11 @@ const reel=[
  fly('library',2.9,0,1,'library',u=>room('library',u,.17,.39,2,69)),
  fly('common',2,0,1,'common',u=>room('common',u,-.34,.26,1,71)),
  fly('office',2,0,1,'office',u=>room('office',u,.21,.29,1,74)),
- fly('wings',3.8,1.5,1,eyrie,u=>follow([mix(-17,-7,u),mix(2,4.7,u),mix(-16,-25,u)],[0,-1,-.5],mix(47,54,u),s.bank*.22)),
+ fly('wings',3.8,1.5,1,eyrie,u=>{
+  // Allow a moment on the face before pulling out to the full span.
+  const d=.28*u+.72*smooth(u,0,1)
+  follow([mix(-7,-10,d),mix(1.36,4.7,d),mix(-8,-24,d)],[0,.25-1.23*d,-2.41+1.9*d],mix(36,52,d),s.bank*.22)
+ }),
  fly('bank',4.5,5.3,1,eyrie,u=>follow([mix(-7,2,u),mix(7,4,u),mix(19,27,u)],[0,-1,-4],54,s.bank*.42)),
  fly('pitch',2.6,42.5,1.24,traverse,u=>{hide();aim(v(...field(219-84*u,178-26*u,71-25*u)),v(...field(12,73,-3)),53,-.065*(1-u))}),
  fly('teams',3.6,1.54,1,'match',u=>{

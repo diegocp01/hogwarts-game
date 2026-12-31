@@ -265,3 +265,7 @@ Everything is saved locally. Nothing published.' I like the video, but it doesn'
 
 Also, on the video, I like that it looks like a trailer and it also looks like a demo. You have to make them look both. Like I like the introduction, the title, but then it also should look like I'm playing like with the mouse, you know the vibe. 4K please, spectacular video, spawn some subagents 6.3 astra as video prodceer, video game marketing folk, game dev, etc to give you feedback
 ```
+
+```text
+i like the video but the hypogrif is fucked up, the texture , the color everything, here some refrence images, rebuild it in blneder, us eth evoyager gpus and add those parts to the video where the hypogriff shows up
+```

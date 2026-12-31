@@ -8,9 +8,24 @@ Fly from the lake, cross the viaduct, skim the four long tables and slip through
 
 ## 4K gameplay trailer
 
-The 71-second **Hogwarts-First-Flight-Gameplay-4K.mp4** combines two player recordings with new full-window Chrome captures of the Great Hall, the mount switch and a winning House match. The HUD, score and steering assist come from the running game. The additional Chrome shots use scripted mouse and keyboard input, with a pointer, click ring and pressed-key highlight added during recording. The original screen recordings are cropped and scaled to the 3840 × 2160 master. Both edits stay local.
+The 71-second **Hogwarts-First-Flight-Silverwing-4K.mp4** combines two player recordings with new full-window Chrome captures of the Great Hall, the mount switch and a winning House match. The HUD, score and steering assist come from the running game. The additional Chrome shots use scripted mouse and keyboard input, with a pointer, click ring and pressed-key highlight added during recording. The original screen recordings are cropped and scaled to the 3840 × 2160 master. The silver Hippogriff replaces frames 782–1066 of the previous gameplay cut, including the HUD sequence, the lake flyby and the return toward the clock tower. The soundtrack and the other shots carry over without re-encoding. The movies stay local.
 
 The original 54-second local movie, `Hogwarts-First-Flight-4K.mp4`, stays out of Git and the web download. The [trailer tools](tools/trailer/) run the game at fixed time steps. The edit combines the live chase camera, a first-person pursuit, custom tracking shots and the game's replay of a completed match. The lake approach, viaduct and Hall are sped up. The score and sound effects come from the game.
+
+## Hippogriff
+
+![The silver Hippogriff and Harry over the lake, 30.37 seconds into the gameplay edit](review/hippogriff.jpg)
+
+[Start in the saddle](http://127.0.0.1:4638/?hippogriff) or press **V** over open ground. The three supplied reference stills informed the silver-grey coat, hooked bill, dark-tipped wings, forefeet and mottled throat. The feather patterns, flight pose and proportions are interpretations. The [Blender source](art/Hippogriff.blend) has nine editable mesh objects, a Cycles material and a study camera. The [runtime](src/hippogriff.js) animates the model in a single indexed draw using the existing flight physics. Its six wing stations drive the stroke, with speed-dependent flex and flutter toward the tips. Fine markings are evaluated before deformation to keep them attached to the feathers.
+
+Regenerate the source and packed mesh together with Blender 5.2. The game loads only the 852,307-byte mesh (129,081 vertices, 190,240 triangles). The web build omits the Blender file.
+
+```sh
+out=$(mktemp -d)
+blender -b -t 6 --factory-startup --python-exit-code 1 -P tools/build_hippogriff.py -- "$out"
+cp "$out/Hippogriff.blend" art/
+cp "$out/hippogriff.bin" assets/
+```
 
 ## Play locally
 

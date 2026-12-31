@@ -6,7 +6,7 @@ const dest=resolve(process.argv[2])
 const gameplay=process.argv.includes('--hud')
 await mkdir(dest,{recursive:true})
 if((await readdir(dest)).length)throw Error('Choose a new, empty staging directory')
-for(const file of ['src','vendor','index.html','assets/audio','assets/flight','assets/rooms','assets/harry-head.bin','assets/Cinzel.woff2'])
+for(const file of ['src','vendor','index.html','assets/audio','assets/flight','assets/rooms','assets/hippogriff.bin','assets/harry-head.bin','assets/Cinzel.woff2'])
  await cp('dist/'+file,dest+'/'+file,{recursive:true})
 for(const file of ['direct.js','record.mjs','mix.py','render.sh'])await cp('tools/trailer/'+file,dest+'/'+file)
 async function patch(name,changes){

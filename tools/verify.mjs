@@ -146,6 +146,33 @@ console.log('Opening pose, smooth return and guide selection passed')
 import {readFileSync} from 'node:fs'
 import {gunzipSync} from 'node:zlib'
 import {decodePortrait} from '../src/riderHead.js'
+import {decodeHippogriff} from '../src/plumage.js'
+{
+ const raw=gunzipSync(readFileSync(new URL('../assets/hippogriff.bin',import.meta.url)))
+ const file=raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length)
+ const bird=decodeHippogriff(file)
+ const {position,normal,surface,pigment,uv}=bird.attributes
+ assert.throws(()=>decodeHippogriff(file.slice(0,-1)),/Invalid Hippogriff/)
+ for(const attribute of [normal,surface,pigment,uv])assert.equal(attribute.count,position.count)
+ const joints=new Set(),paint=new Set()
+ for(let i=0;i<position.count;i++){
+  joints.add(surface.getX(i));paint.add(surface.getY(i))
+  const length=Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i))
+  assert.ok(length>.98&&length<1.02)
+ }
+ assert.deepEqual([...joints].sort(),[0,1,2,3,4,5,6,7])
+ assert.ok([0,1,2,4,5,6,7,8,9].every(value=>paint.has(value)))
+ for(let i=0;i<bird.index.count;i+=3){
+  const a=bird.index.array[i],b=bird.index.array[i+1],c=bird.index.array[i+2]
+  assert.equal(surface.getX(a),surface.getX(b))
+  assert.equal(surface.getX(a),surface.getX(c))
+ }
+ bird.computeBoundingBox()
+ const {min,max}=bird.boundingBox
+ assert.ok(min.x< -12&&min.x> -12.55&&max.x>12&&max.x<12.55)
+ assert.ok(min.z> -5.18&&max.z<6.93&&max.y<2.03)
+ console.log('Hippogriff joints, feathers, normals and wing span passed')
+}
 const bytes=gunzipSync(readFileSync(new URL('../assets/harry-head.bin',import.meta.url)))
 const {geo:portrait,lake:reflection}=decodePortrait(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength))
 const {position,part,shut,lift}=portrait.attributes

@@ -53,3 +53,19 @@ python3 tools/trailer/edit.py "$FILM" "$SHORT" "$LONG" "$stage/takes" "$stage/ou
 ```
 
 The final file is `out/Hogwarts-First-Flight-Gameplay-4K.mp4` in the staging directory. The intermediate JPEGs and silent picture can be discarded after verification. The 1280 × 720 CSS viewport uses three physical pixels per CSS pixel on each axis. Each full-size capture checks the JPEG dimensions separately from the renderer resolution. The edit skips the initial compositor frame of each tab and preserves the input timing at 30 fps.
+
+## Replace the Hippogriff shots
+
+The 71-second gameplay cut has keyframes at 782 and 1067. This edit replaces the 128 frames of the mount change and 157 frames of the close flyby and bank. Preserve the old master for the audio and the unmodified video packets. The Blender file stays out of the web build. The NVIDIA capture runs the same articulated web mesh as the game.
+
+1. Build the web files. Stage two new directories with `node tools/trailer/stage.mjs hud --hud` and `node tools/trailer/stage.mjs cine`.
+2. In the HUD directory, use installed Chrome and run `TAKE=mount node play.mjs`.
+3. In the cinematic directory, use the NVIDIA setup from `render.sh` through the Chrome install, then run `FIRST=7 LAST=8 node record.mjs --mount-cut`. The recorder advances the full simulation and encodes just the 157 frames into `part-7.mp4`.
+4. Run the following from the project directory with the downloaded flyby. The output name must be new.
+
+```sh
+bash tools/trailer/replace-mount.sh Hogwarts-First-Flight-Gameplay-4K.mp4 \
+  hud/takes/mount part-7.mp4 Hogwarts-First-Flight-Silverwing-4K.mp4
+```
+
+For the December 31 edit the L4 also rendered a separate Cycles studio check. The machine ran for 126 billed seconds (3.226 metered credits, 4 on the receipt). All 2,130 frames decoded. Comparing H.264 packets in Annex B format showed differences only on frames 782–1066. The AAC streams had identical SHA-256 hashes.
