@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>First Flight · Performance and lighting review</title>
+<style>
+@font-face{font-family:Cinzel;src:url(../assets/Cinzel.woff2)}
+*{box-sizing:border-box}
+:root{background:#10191e;color:#f3ece0;font:16px/1.55 system-ui,sans-serif;color-scheme:dark;--gold:#f8d191;--muted:#b8c2c7;--edge:#354148}
+body{margin:0 auto;max-width:1160px;padding:32px 4% 78px}
+header{display:flex;justify-content:space-between;align-items:center;padding-bottom:19px;border-bottom:1px solid var(--edge)}
+h1,h2{font-family:Cinzel,Georgia,serif;font-weight:500;line-height:1.15;color:#fff5e1}
+h1{font-size:clamp(32px,5vw,56px);margin:36px 0 12px}
+h2{font-size:clamp(24px,3vw,34px);margin:48px 0 14px}
+h3{margin-top:28px;font-size:17px}
+p,li{max-width:80ch;color:var(--muted);margin:.55em 0 1em}
+b,a{color:var(--gold)}
+header b,.tag{font-size:12px;letter-spacing:.16em;text-transform:uppercase}
+a{text-underline-offset:4px}
+nav,.links{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+select,a.pill{border:1px solid #bd9a6a88;border-radius:6px;color:var(--gold);background:#1b272d;padding:9px 13px;cursor:pointer;font:500 14px system-ui;text-decoration:none}
+#compare{position:relative;overflow:hidden;line-height:0;border-radius:9px;isolation:isolate;margin:auto;background:#071117}
+#compare.phone{max-width:370px}
+#compare img{width:100%;display:block}
+#left{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#line{position:absolute;top:0;bottom:0;left:var(--split);width:2px;background:#fff3d6;box-shadow:0 0 9px #0007}
+#line:after{content:"↔";font:24px/36px system-ui;position:absolute;text-align:center;top:50%;width:36px;background:#fce2af;color:#11212a;border-radius:50%;transform:translate(-50%,-50%)}
+input{position:absolute;inset:0;opacity:0;margin:0;width:100%;height:100%;cursor:ew-resize;touch-action:pan-y}
+#compare:focus-within{outline:2px solid var(--gold)}
+#compare span{position:absolute;bottom:14px;background:#09141ed9;border-radius:4px;font:bold 12px/1 system-ui;padding:9px;pointer-events:none}
+#b{left:12px}#a{right:12px}
+small,.links,summary{font-size:14px;color:var(--muted)}
+summary{cursor:pointer;padding:16px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:20px}
+.grid>div{border-top:1px solid var(--edge);padding:12px 0}
+.grid b{display:block;font:normal 24px/1.5 Georgia,serif}
+.grid p{font-size:14px;margin:6px 0}
+.scroll{overflow:auto;margin-bottom:20px}
+table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:right;font:14px/1.45 system-ui;font-variant-numeric:tabular-nums}
+td,th{padding:9px 13px;border-bottom:1px solid var(--edge)}
+th{font-weight:500;color:var(--gold)}
+th:first-child,td:first-child{text-align:left;padding-left:1px}
+td span{color:#aab9c0}
+.gallery{display:flex;align-items:flex-start;flex-wrap:wrap;gap:12px}
+.gallery a{flex:1 0 40%;font-size:14px}
+.gallery img{width:100%;display:block;border-radius:8px;margin-bottom:6px}
+footer{margin-top:44px;border-top:1px solid var(--edge);padding-top:18px}
+</style>
+<header><b>Hogwarts · First Flight</b><a href="../" class="pill">Play locally ↗</a></header>
+<h1>Great Hall lighting</h1>
+<p>Drag the divider across the tables. Look for the softer shadows under the plates, the light along the aisle and the warm glow between the windows. Switch to the original build to compare the flight controls and the full visual changes.</p>
+<nav><select id="scene" aria-label="Comparison">
+<option value="off/tables">Bake only · tables</option><option value="off/hall">Bake only · aisle</option>
+<option value="before/flight">Opening flight</option><option value="before/hall">Great Hall</option><option value="before/tables">Banquet tables</option><option value="before/match">House match</option>
+</select>
+<select id="device" aria-label="Screen"><option value="desktop">Desktop · 1440 × 900</option><option value="phone">Phone · 390 × 844</option></select></nav>
+<div id="compare" style="--split:50%"><img id="right" alt="After"><img id="left" alt="Before"><i id="line"></i><span id="b"></span><span id="a"></span><input type="range" value="50" min="0" max="100" aria-label="Slide to compare the two views"></div>
+<div class="links"><a id="previous">Open before</a> · <a id="current">Open after</a> · Matched Chrome captures</div>
+<p>One NVIDIA L4 ran Blender 5.2.4 with Cycles and OptiX for the Great Hall. The 2048² atlas stores direct and bounced diffuse light at 64 samples with three diffuse bounces. It covers the floor, inner walls, tables and benches. The moving people and flames keep their live lighting.</p>
+<p>Voyager billed 41.37 seconds at 92 credits per hour, or 1.057 metered credits. The receipt rounded up to <b>2 credits</b>. The entire job took 51.6 seconds including transfers and release. The active lease count returned to zero.</p>
+<h2>Three findings</h2><div class="grid" id="findings"></div>
+<h2>Chrome measurements</h2>
+<p>Each pair shows the original followed by the host build. Both ran locally on the same Apple M5 via WebGL 2 and ANGLE Metal. Phone tests used Chrome touch emulation at 2× pixel density. The display cadence was 60 Hz.</p>
+<div id="numbers"></div>
+<p>Ready time runs from navigation to the first animation callback after scene warm-up. Each flight and match started in a fresh browser context with audio enabled by input. Downloads are encoded response bodies in decimal MB. The Hall is part of the same continuous flight and requires no second load.</p>
+<p>Frame intervals come from requestAnimationFrame. P95 and P99 show the upper tail. The full match covers first movement through the catch animation, before replay. Draw counts and triangles include all passes. Individual load times vary with local shader caches and CPU load.</p>
+<h2>Flight response</h2>
+<p>With forward and left held from rest, the broom starts turning on the first frame. This fixed 60 Hz test releases left after 250 ms and continues forward six game units above the ground. The camera widens at speed and retracts near geometry.</p>
+<div id="response"></div>
+<h2>Play checks</h2><div id="play"></div><div class="gallery" id="gallery"></div>
+<h2>Limits</h2>
+<ul><li>Phone-size Chrome still uses the Mac GPU. Battery use, heat and sustained frame rates on a physical phone remain unmeasured.</li>
+<li>These input tests are repeatable. They do not establish how quickly a new person learns the game or the average number of tries to win.</li>
+<li>The bake covers one room and static surfaces. At the pitch and through the Hall doors, distant water uses the sky for reflection. The lake flight keeps the mirrored scene.</li>
+<li>Collision tests cover the signed routes, turns and wall impacts. Decorative objects smaller than the collision threshold can still intersect the camera.</li></ul>
+<footer><small>Original build ea7d41b · Local review only · No performance data leaves this page.</small></footer>
+<script src="results.js"></script>
+<script src="review.js"></script>
+</html>

@@ -5,6 +5,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "node tools/build.mjs",
+    "preview": "node serve.mjs --dist",
     "start": "node serve.mjs",
     "test": "node tools/verify.mjs && node tools/match.mjs"
   },

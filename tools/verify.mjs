@@ -129,3 +129,39 @@ assert.equal(reflection.attributes.position,position)
 assert.ok(reflection.index.count<portrait.index.count*.3)
 assert.ok(reflection.index.array.every(i=>i<position.count&&part.getY(i)!==11))
 console.log('Portrait geometry, glasses, blink and look back passed')
+
+// Verify the actual compact geometry used in free flight, sampling each
+// attribute at the original indices. No cropped-off lenses or broken blinks.
+const packed=gunzipSync(readFileSync(new URL('../assets/harry-flight.bin',import.meta.url)))
+const {geo:flightHead,lake:mirror}=decodePortrait(packed.buffer.slice(packed.byteOffset,packed.byteOffset+packed.byteLength))
+assert.equal(flightHead.groups[0].count,reflection.index.count)
+assert.equal(flightHead.groups[1].count,portrait.groups[1].count)
+assert.equal(mirror.index.count,reflection.index.count)
+for(const name of Object.keys(portrait.attributes)){
+ const before=portrait.attributes[name],after=flightHead.attributes[name],n=before.itemSize
+ for(let j=0;j<flightHead.index.count;j+=23){
+  const a=j<reflection.index.count?reflection.index.getX(j):portrait.index.getX(portrait.groups[1].start+j-reflection.index.count)
+  const b=flightHead.index.getX(j)
+  for(let k=0;k<n;k++)assert.equal(before.array[n*a+k],after.array[n*b+k])
+ }
+}
+console.log('Compact flight mesh attributes and lenses passed')
+
+// Sweep a wide chase camera against both side walls and the trusses, then
+// let the player fly clear. Measure the camera, independently of the rider.
+import {nave} from '../src/path.js'
+camera.aspect=2.17
+for(const dir of [1,-1]){
+ pilotTest.guide([nave(21,12),nave(21,12,dir*12)])
+ pilotTest.take()
+ s.keys.add('KeyW')
+ for(let j=0;j<480;j++){
+  if(j===80){s.keys.clear();s.keys.add('KeyA')}
+  if(j===260){s.keys.clear();s.keys.add('KeyS')}
+  pilotTest.update([1/30,.0166,.0167][j%3],j/60,true)
+  assert.ok(!world.check(camera.position,.33,0,0,true),'Camera intersects wall')
+  assert.equal(world.boom(s.p,camera.position,.27),1,'Wall between camera and rider')
+ }
+ assert.ok(s.contacts>0)
+}
+console.log('Wide camera clearance on turn, wall impact and reverse passed')

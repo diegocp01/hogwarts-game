@@ -2,7 +2,7 @@
 // the viewer displays. Shadowing inside a court must survive a camera turn,
 // even when the entire occluding wing is out of the picture. Each voxel is
 // about 1.8 metres across. Screen-space occlusion handles the finer relief.
-export function skyField(parts,grid,nx,ny,nz){
+export function skyField(parts,nx,ny,nz){
  const x0=240,y0=-220,z0=-45,cell=5
  const slice=nx*nz,count=slice*ny
  const solid=new Uint8Array(count)
@@ -30,6 +30,13 @@ export function skyField(parts,grid,nx,ny,nz){
    }
   }
  }
+ return {solid,origin:[x0,y0,z0],size:[nx*cell,ny*cell,nz*cell]}
+}
+
+// About 110 million voxel visits. Run in parallel with the roof map,
+// vegetation, static sun atlas, audio setup and GPU resource creation.
+export function traceSky(solid,grid,nx,ny,nz){
+ const slice=nx*nz,count=slice*ny
  // March sixteen bundles of parallel rays down the volume. The second
  // channel tracks nearby blockage more strongly than the distant skyline.
  // Padded slices allow rays entering from outside to begin in open air.
@@ -67,5 +74,5 @@ export function skyField(parts,grid,nx,ny,nz){
  }
  smooth(loss,2,.25/dirs.length)
  smooth(local,3,.25*255/(67*dirs.length))
- return {origin:[x0,y0,z0],size:[nx*cell,ny*cell,nz*cell]}
+ return grid
 }

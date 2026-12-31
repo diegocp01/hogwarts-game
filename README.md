@@ -36,7 +36,7 @@ Let go to level out and coast. For a fast dive, pitch down while moving forward.
 
 - **Two teams of seven.** [Thirteen simulated riders](src/squad.js) share a single draw for their bodies, brooms, equipment and moving robes per scene pass. Each team fields three Chasers, two Beaters, a Keeper and a Seeker. Chasers choose passing lanes, intercept and shoot at the six hoop centres. Keepers move to block. Beaters return two Bludgers, whose impacts temporarily slow Chasers. A goal scores 10.
 - **Rider motion.** The [broom and saddle](src/broom.js) share a curved shaft profile with the grips. The seat supports the hips and the stirrups support the boots. For the thirteen simulated players, lateral acceleration sets the bank angle. Damped springs model how their torsos lean through a turn or under braking. A two-link arm solver keeps the supporting hand planted while the other reaches. Each frame uploads the rigid joint transforms in one small texture. After a [winning catch](Seeker.jpg) Vesper coasts under drag and levels out. These are constrained poses with simplified flight dynamics.
-- **The chase.** The [simulation](src/quidditch.js) runs in steps of at most 1/120 second. Both Seekers influence the Snitch’s escape direction. Its bursts weaken as play goes on. The closest eligible Seeker within 1.9 m wins the catch. A short assisted reach brings the ball into the glove, awards 150 and ends play. The higher score wins. Flying far outside the pitch returns you to free flight.
+- **The chase.** The [simulation](src/quidditch.js) runs in fixed 1/120-second steps. Both Seekers influence the Snitch’s escape direction. Its bursts weaken as play goes on. The closest eligible Seeker within 1.9 m wins the catch. A short assisted reach brings the ball into the glove, awards 150 and ends play. The higher score wins. Flying far outside the pitch returns you to free flight.
 - **First person.** The [gloves and sleeves](src/gauntlets.js) use the rider’s lighting and material shader. Wrist, finger and cuff joints follow speed, bank and the catch. Third person uses the original rider’s two-link arm solver. The [flight reference](https://latent-space-programming.github.io/#quidditch) inspired the viewpoint. The game renders locally from 3D geometry.
 - **Replay.** A [512-sample buffer](src/replay.js) keeps rider poses, ball positions and scores in memory. Replay interpolates up to the last 6.5 seconds of this match and slows the catch. Camera angles, cloth, trails and the closing hand are generated during playback. The simulation stays stopped. Starting a new match or leaving clears the replay.
 
@@ -54,35 +54,63 @@ Several upper connections require flight. You can walk on the grounds and inside
 
 I ran [Photohuman](https://github.com/super3/photohuman/tree/43bc0b604990d383b2c3f5d2e1f19e7a4cd9fce2) locally on the 1280 × 853 close-up, fitting a Google GNM v4 head and extracting colour and surface relief. I used Blender MCP to refine the [editable mesh](art/Harry.blend), adjust the expression and rebuild the fringe and wire frames. The broom photographs guided the side views, robes and pose. The profile and the back of the head are estimates. The supplied photos, intermediate fits and model weights stay outside the project. The other students are original characters.
 
-The head has **496,897 vertices and 966,452 triangles**, including 351,248 in the skin surface and 360,960 in individual hair strands. Blender stores the painted surfaces and two expression controls, **Blink** and **Look back**. The [loader](src/riderHead.js) unpacks the [10.22 MB asset](assets/harry-head.bin) into GPU attributes. Flight uses the same geometry as the close-up, with one opaque draw and one pass for the curved lenses. The lake reflection reuses the same vertices with a shorter index buffer of 212,197 triangles. The [gold lettering, number 7 and star](src/quidditchKit.js) follow the robe as Harry turns toward the viaduct.
+The head has **496,897 vertices and 966,452 triangles**, including 351,248 in the skin surface and 360,960 in individual hair strands. Blender stores the painted surfaces and two expression controls, **Blink** and **Look back**. The [loader](src/riderHead.js) uses the [10.22 MB full asset](assets/harry-head.bin) for the close-up viewer. Flight uses a [1.85 MB mesh](assets/harry-flight.bin) built from the same painted vertices with the existing 212,197-triangle reflection topology and all 6,912 lens triangles. The lake uses just the opaque group. The [gold lettering, number 7 and star](src/quidditchKit.js) follow the robe as Harry turns toward the viaduct.
 
 The [portrait build notes](art/README.md) cover the fit, Blender export and [third-party notices](art/NOTICE.txt). The saved scene, game and tests work without the source photograph.
 
 ![Two close-ups from the live 3D model showing Harry’s face and the gold POTTER 7 on his back](Quidditch-Kit.jpg)
 
+## Host build and settings
+
+Run `npm run build` to create `dist/`. Upload its contents to a static host supporting JavaScript modules and WebP. The paths also work under a subdirectory. Run `npm run preview` to check that folder at [127.0.0.1:4640](http://127.0.0.1:4640/). Keep the worker script on the same origin. A host that blocks workers falls back to computing the same lighting on the main thread.
+
+Phones default to [Lite](http://127.0.0.1:4640/?quality=lite). Switch graphics in the controls dialog or use [Full](http://127.0.0.1:4640/?quality=full). Changing modes restarts the flight. Lite reduces render resolution, mirror size, shadow atlas size and texture detail. The two texture sets come from the same source images. Regular play downloads only one set.
+
+## Great Hall lighting
+
+[Compare the lighting in Chrome](http://127.0.0.1:4638/review/index.html) with the development server running. The [offline comparison](review/index.html) includes a bake-only slider and matched views of the original and improved builds. To fly without the lightmap, use [bake=off](http://127.0.0.1:4640/?bake=off).
+
+- [Export](tools/export-hall.mjs) uses the game geometry after the doors have been cut. [Shared UV charts](src/hallUV.js) cover the floor, inner walls, tables and benches. The GLB contains 725 receiver triangles with two UV sets and 536,652 triangles casting shadows. The remaining surfaces retain their existing lighting.
+- [Blender script](tools/bake-hall.py) uses Cycles on a GPU with 64 samples, three diffuse bounces and a 2048² atlas. Window and sconce intensities and diffuse material colours are estimates. The scene keeps live flames, people, specular reflections and time of day. Static contact shadows stay in place as people move.
+- One approved Voyager render-lite job used an NVIDIA L4 with OptiX and Blender 5.2.4. At 92 credits per hour, 41.37 billed seconds cost 1.057 metered credits. The receipt charged **2 credits**. Lease through release took 51.6 seconds. The machine was released and zero active leases were verified. Only the Great Hall was baked.
+
+The runtime maps are included. Rebuild the GLB locally with `node tools/export-hall.mjs bake/hall.glb` after creating `bake/`. Put the script next to the GLB and use Blender's `-b --factory-startup --python-exit-code 1 -P bake-hall.py -- --check` for validation without a render. The script writes the GPU result to `out/great-hall.png` when run without the check flag. `node tools/pack-maps.mjs path/to/great-hall.png` transcodes the source maps and bake using Chrome. `node tools/pack-flight.mjs` repacks the existing head. Building for hosting requires neither Blender nor a cloud lease.
+
 ## Measurements
 
-A continuous Chrome 159 run on an Apple M5 Mac used WebGL 2 through ANGLE Metal, a 1440 × 900 canvas at 1× and a 1302 × 813 scene buffer. Sound was enabled. These browser animation frame timings come from hardware-accelerated headless runs after initial scene assembly. The match was measured separately from the continuous flight. They exclude startup and the guide menu.
+[Open the screenshots and all frame statistics](review/index.html). Baseline **ea7d41b** and the static build ran in hardware-accelerated Chrome 159 on the same Apple M5 Mac using WebGL 2 through ANGLE Metal. Each cold start used a fresh browser context on localhost. Time runs from navigation to the first animation callback after scene warm-up. The phone tests used a 390 × 844 viewport with touch at 2×. The desktop used 1440 × 900 at 1×. FPS comes from browser frame intervals on a 60 Hz display.
 
-| View | Frames sampled | Average FPS | 95th percentile frame interval | Draw calls per frame |
+| Run | Ready before → after | Download before → after | Full run FPS | Worst frame |
 | --- | ---: | ---: | ---: | ---: |
-| Opening 10 seconds | 600 | 60.00 | 17 ms | 88–220 |
-| Inside the Great Hall | 547 | 60.00 | 17 ms | 39–93 |
-| Lake → Hall → pitch | 2,896 | 60.00 | 17 ms | 24–220 |
-| Full zoom-out, Guide → Aerial view | 240 | 60.01 | 17 ms | 112–219 |
-| First-person house match | 870 | 60.01 | 17 ms | 24–210 |
+| Desktop flight | 1954 → 1626 ms | 36.06 → 14.28 MB | 60 → 60 | 16.8 → 16.8 ms |
+| Desktop match | 1595 → 1479 ms | 36.06 → 14.28 MB | 60 → 60 | 16.8 → 16.8 ms |
+| Phone flight | 1609 → 1319 ms | 36.06 → 11.06 MB | 60 → 60 | 16.8 → 16.8 ms |
+| Phone match | 1610 → 1331 ms | 36.06 → 11.06 MB | 60 → 60 | 16.8 → 16.8 ms |
 
-At full zoom-out, **112 draws** reuse the cached lake reflection and **219 draws** include a fresh reflection. Counts accumulate all Three.js render passes in each frame including postprocessing. The aerial sample lasts four seconds after a 30-frame settle. The longest interval on the measured 48.25-second run was 17 ms, rounded to milliseconds. Harry completed the route without a collision. Returning from aerial view and immediately holding forward with Track enabled produced a solo catch in 1.68 seconds and braked to a hover. The renderer lowers its internal pixel budget after sustained periods below 39 FPS and restores detail when the frame rate recovers. Touch devices start with a smaller shadow atlas. Other GPUs, browsers, screen sizes and power modes will differ.
+| Scene | Desktop peak triangles | Phone peak triangles | Desktop peak draws | Phone peak draws |
+| --- | ---: | ---: | ---: | ---: |
+| Opening 10 s | 6,089,784 → 5,342,441 | 5,936,846 → 5,189,503 | 220 → 220 | 192 → 192 |
+| Great Hall | 5,273,852 → 4,446,029 | 4,467,351 → 3,720,008 | 93 → 93 | 68 → 68 |
+| Full match | 6,113,798 → 3,178,199 | 5,946,244 → 3,028,927 | 211 → 115 | 185 → 106 |
 
-The first match was measured from the first forward movement until capture, with steering assist on. There were seven passes, two shots and a 160–10 finish. The longest frame interval was 17 ms. Earlier tests found a 117–134 ms stall on the first keypress. Initializing the audio device during scene setup removed that stall in the repeat measurement. Playback still waits for a gesture.
+The Hall is part of the same 48.23-second flight with no second download. The rider finished with zero contacts on both runs. The full zoom-out view used **112–219 draws** across 240 frames after a 30-frame settle. The new build recorded 56.02 FPS in one aerial sample. A separate repeat on the original and new builds recorded 60.01 FPS on each, with a maximum rounded interval of 17 ms. A fresh lake reflection accounts for the upper end of the draw counts. The regular lake flight keeps that reflection. Distant water seen from the pitch and Hall uses reflected sky.
 
-To repeat the castle run, open the game, press R, then run this in the browser console with the tab visible. Leave the controls alone for about 53 seconds.
+The three largest issues were sending the full head and desktop textures to phones, drawing the landscape twice from the pitch, and letting frame timing change match physics. With W or Fly held and tracking on, both baseline matches lost 10–160. Both new matches won 160–10 after 18.38 seconds. The two Seekers still use the same catch distance. A 120 Hz accumulator now samples the rider position at each physics step. Input tests do not measure new-player learning time. A physical phone and a group of new players remain untested.
 
-```js
-await (await import('./tools/benchmark.js')).run()
+### Repeat the checks
+
+Run `npm test` to sweep the routes and test wall impact, camera clearance, takeoff, rider geometry, pursuit, both outcomes and replay. The Chrome scripts need Playwright plus installed Chrome. Set `PLAYWRIGHT_MODULE` to an existing Playwright module if it is outside the package. These are optional QA tools. They do not ship in the host build.
+
+```sh
+# Serve the static build in another terminal with npm run preview.
+GAME_URL=http://127.0.0.1:4640/ node tools/profile.mjs /tmp/flight-new
+node tools/play.mjs /tmp/flight-new
+node tools/response.mjs > /tmp/flight-new/control.txt
+node tools/capture.mjs review/after
+BAKE_OFF=1 node tools/capture.mjs review/off
 ```
 
-Run `npm test` to rebuild the geometry in memory, sweep the routes at 180 Hz, vary frame intervals and test turns, dive speed, landing steps, camera obstruction, wall impacts, retreat and blocked takeoff. [Match tests](tools/match.mjs) cover both winners, field events, pursuit at multiple frame rates, replay interpolation, score preservation, seat clearance and constant arm lengths during braking and turns. Browser play checks also covered flying through the hall manually, walking through the doors, changing mounts, catching the Snitch and listening to the output mix. Match checks covered a win, a loss, a full replay, skipping, rematches and leaving for free flight. Touch checks used a 390 × 844 viewport at 2× and landscape rotation in Chrome on the Mac. Physical phone performance is unmeasured.
+For a baseline use a separate checkout and set `GAME_URL` to its server for the profiler and capture tool. Use `BASE=/path/to/checkout node tools/response.mjs` for the corresponding control test. Run `node tools/review.mjs /tmp/flight-original /tmp/flight-new` with both sets of results to refresh the comparison.
 
 ## What changed in V2
 

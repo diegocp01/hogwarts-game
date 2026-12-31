@@ -77,7 +77,7 @@ export function chase(scene,flight,rider,hands,world,lights){
  const $=id=>document.getElementById(id)
  const rivalTag=$('rival'),board=$('board'),status=$('comment'),startGame=$('join'),actions=$('result'),hud=$('hud')
  const seeds=[104,117,112,107,101,119,111,103,109,102]
- let round=0,sim=fixture(317,false),competitive=false,inField=false,best=Infinity
+ let carry=0,round=0,sim=fixture(317,false),competitive=false,inField=false,best=Infinity
  let phase='free',post=0,cursor=0,goal=-1,hit=false
  let lastTrail=-1,trailIndex=0
  const history=Array.from({length:90},()=>new V())
@@ -89,7 +89,7 @@ export function chase(scene,flight,rider,hands,world,lights){
   s.target=target;s.targetVelocity=velocity
  }
  function reset(){
-  phase='free';competitive=false;inField=false;post=0;lastTrail=-1
+  carry=0;phase='free';competitive=false;inField=false;post=0;lastTrail=-1
   s.lock=false;s.braking=false;s.target=s.targetVelocity=null;s.reach=s.spread=0;s.playing=false
   sim=fixture(317,false);goal=-1
   film.clear()
@@ -131,10 +131,14 @@ export function chase(scene,flight,rider,hands,world,lights){
    }
   }
   if(phase==='running'){
-   const n=Math.ceil(dt*120)
+   // An extra fraction of a millisecond must not change the number of
+   // random decisions per second. Sample the rider at each physics tick.
+   const tick=1/120
    if(sim.time===0)start.copy(hero)
-   for(let i=1;i<=n;i++){
-    sim.step(dt/n,sample.lerpVectors(start,hero,i/n),!s.walk)
+   carry+=dt
+   while(carry>=tick-1e-9){
+    carry-=tick
+    sim.step(tick,sample.lerpVectors(start,hero,Math.min(1,1-carry/dt)),!s.walk)
     if(sim.winner>=0)break
    }
    start.copy(hero)

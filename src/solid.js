@@ -83,12 +83,23 @@ export function collision(parts){
   }
   return hit
  }
- function boom(origin,to){
-  const n=ceil(origin.distanceTo(to)/.57)
-  test.copy(origin)
+ function boom(origin,to,radius=.49){
+  const n=ceil(origin.distanceTo(to)/.45)
+  function blocked(f){
+   test.lerpVectors(origin,to,f)
+   return test.y<lakeLevel+radius||check(test,radius,0,0,true)
+  }
   for(let i=1;i<=n;i++){
-   test.lerpVectors(origin,to,i/n)
-   if(test.y<lakeLevel+.5||check(test,.43,0,0,true))return (i-1)/n
+   if(!blocked(i/n))continue
+   // Subdivide only the last interval. Quantizing to whole samples makes
+   // the image shudder when the camera slides along a sloped ceiling.
+   let a=(i-1)/n,b=i/n
+   for(let j=0;j<6;j++){
+    const mid=(a+b)/2
+    if(blocked(mid))b=mid
+    else a=mid
+   }
+   return a
   }
   return 1
  }

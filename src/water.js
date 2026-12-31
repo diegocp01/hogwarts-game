@@ -1,3 +1,4 @@
+import {lite} from './quality.js'
 import * as T from 'three'
 import {bakeShore} from './shore.js'
 
@@ -43,6 +44,7 @@ const lakeShader=/*glsl*/`
  uniform vec4 coastMap,slipMap;
  uniform vec2 invRange;
  uniform float lakeTime;
+ uniform bool distant;
 
  // Slopes are fixed to survey coordinates, so camera motion never drags
  // the wave texture across the water. Long waves outrun short wavelets.
@@ -97,7 +99,7 @@ const lakeShader=/*glsl*/`
   vec2 slope=slopes(p,shelter);
   vec3 N=normalize(vec3(slope.x,1.,slope.y));
   vec3 R=reflect(-V,N);
-  vec3 ref=reflected(V,R,dist);
+  vec3 ref=distant?sky(R)*vec3(.59,.67,.73):reflected(V,R,dist);
   float direct=motion>.5?sunVisibility(pos):shadow(pos,N);
   float cosV=sat(dot(V,N));
   float fres=.199+.735*pow(1.-cosV,2.88);
@@ -132,7 +134,7 @@ export function createLake(scene,renderer,lights,level,shared){
  const cam=new T.PerspectiveCamera()
  const target=()=>new T.WebGLRenderTarget(2,2,{minFilter:T.LinearFilter,depthTexture:new T.DepthTexture(2,2)})
  const idleRT=target(),orbitRT=target()
- const uniforms={...lights.uniforms,...bakeShore(scene,level),lakeTime:{value:0},windMap:{value:windTexture()},
+ const uniforms={...lights.uniforms,...bakeShore(scene,level),distant:{value:false},lakeTime:{value:0},windMap:{value:windTexture()},
   reflection:{value:idleRT.texture},mirrorDepth:{value:idleRT.depthTexture},mirror:{value:new T.Matrix4()},
   invRange:{value:new T.Vector2()}}
  const surface=new T.Mesh(new T.PlaneGeometry(23000,23000),new T.ShaderMaterial({
@@ -149,13 +151,15 @@ export function createLake(scene,renderer,lights,level,shared){
  const lastProjection=new T.Matrix4(),lastSun=new T.Vector3(),lastPassage=new T.Vector3()
  let skipped=2,lastFov=0,lastLight=-1,lastRatio=0,lastTarget=null,lastLayer=-1
  function setTime(seconds){uniforms.lakeTime.value=seconds}
- function prepare(camera,moving){
+ function prepare(camera,moving,distant=false){
+  uniforms.distant.value=distant
   const view=camera.getWorldDirection(vec)
   if(view.y>Math.sin(camera.fov*Math.PI/360)+.03||camera.position.y<level){surface.visible=false;return}
   surface.visible=true
+  if(distant)return
   const rt=moving?orbitRT:idleRT
   const ratio=camera.aspect
-  const max=Math.min(moving?690:1720,Math.max(innerWidth,innerHeight)*1.12)
+  const max=Math.min(moving?(lite?512:690):1720,Math.max(innerWidth,innerHeight)*1.12)
   const width=Math.max(2,Math.round(Math.min(1,ratio)*max)),height=Math.max(2,Math.round(Math.min(1,1/ratio)*max))
   // Wave time affects only the final shading. Keep the high-resolution
   // mirror until the eye, projection, scene state or light actually changes.

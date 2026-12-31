@@ -1,4 +1,4 @@
-import {skyField} from './skylight.js'
+import {skyField,traceSky} from './skylight.js'
 import * as T from '../vendor/three.module.js'
 import {point,turn,profile,face,beam,vertex,quad,tau,sin,cos,IRON,BRASS,PANE,EMBER} from './mesh.js'
 export const braziers=[]
@@ -90,7 +90,20 @@ export function lightFromPane(x,y,z,w,h,gain){
  if(gain<.26||gain>1)return
  windows.push([...point([x,y+h*.46,z]),w,h,gain])
 }
-export function windowField(parts){
+export function startSky(){
+ try{return new Worker(new URL('./skyWorker.js',import.meta.url),{type:'module'})}
+ catch{return null}
+}
+async function illuminate(worker,sky,data,cols,rows,layers){
+ try{
+  return await new Promise((resolve,reject)=>{
+   worker.onmessage=({data})=>resolve(data)
+   worker.onerror=worker.onmessageerror=reject
+   worker.postMessage([sky.solid,data,cols,rows,layers],[sky.solid.buffer,data.buffer])
+  })
+ }finally{worker?.terminate()}
+}
+export async function windowField(parts,worker){
  const cols=224,rows=120,layers=240,spacing=3.25
  const data=new Uint8Array(cols*rows*layers*4)
  const [ox,oy,oz]=[436,-33,161]
@@ -112,8 +125,16 @@ export function windowField(parts){
    }
   }
  }
- const sky=skyField(parts,data,cols,rows,layers)
- const volume=new T.Data3DTexture(data,cols,rows,layers)
+ const sky=skyField(parts,cols,rows,layers)
+ let lit
+ if(worker){
+  try{lit=await illuminate(worker,sky,data,cols,rows,layers)}
+  catch{
+   // A host may forbid workers. Both buffers could already be detached.
+   return windowField(parts)
+  }
+ }else lit=traceSky(sky.solid,data,cols,rows,layers)
+ const volume=new T.Data3DTexture(lit,cols,rows,layers)
  volume.format=T.RGBAFormat;volume.minFilter=volume.magFilter=T.LinearFilter
  volume.needsUpdate=true
  return {probeOrigin:{value:new T.Vector3(...sky.origin)},probeSize:{value:new T.Vector3(...sky.size)},windowGrid:{value:volume},gridSize:{value:size},gridOrigin:{value:new T.Vector3(ox,oy,oz)}}
