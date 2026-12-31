@@ -1,0 +1,11 @@
+Harry.blend and assets/harry-head.bin
+
+Made with Photohuman by Shawn Wilkinson (MIT, see Photohuman.txt).
+Derived from the Google GNM v4 head model and eyelid shapes, copyright
+Google LLC, Apache License 2.0 (see GNM.txt). The head was fitted to
+a supplied photo, cropped, reshaped, subdivided, coloured and adapted
+to the flight rig. The hair, wire glasses and look-back animation were
+built separately. The game uses the modified mesh and no model weights.
+
+Photo reference supplied by the project owner. The software and model
+licences do not cover the character, source photographs or likeness.

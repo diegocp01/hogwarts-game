@@ -1,0 +1,12 @@
+{
+  "name": "hogwarts",
+  "version": "2.0.0",
+  "description": "First Flight — explore a continuous castle on foot or by air.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node serve.mjs",
+    "test": "node tools/verify.mjs && node tools/match.mjs"
+  },
+  "engines": { "node": ">=18" }
+}

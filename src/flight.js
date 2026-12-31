@@ -1,0 +1,196 @@
+import {Vector3 as V,MathUtils as M} from '../vendor/three.module.js'
+import {eyrie,traverse,track} from './path.js'
+import {interior} from './places.js'
+import {lakeLevel} from './survey.js'
+const {sin,cos,atan2,max,min,abs}=Math
+const ease=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-dt*k))
+const diff=(a,b)=>atan2(sin(b-a),cos(b-a))
+function forward(yaw,pitch,out){
+ return out.set(-sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))
+}
+export function pilot(camera,rider,world,mount){
+ const p=new V(),dir=new V(),v=new V(),eye=new V(),arm=new V(),previous=new V(),look=new V()
+ const keys=new Set(),stick={x:0,y:0,thrust:0,strafe:0},state={p,keys,stick,speed:0,reach:0,spread:0,bank:0,pitch:0,yaw:0,walk:false,heavy:false,beat:false,phase:0,glide:0,fold:0,contacts:0,auto:null,clock:0}
+ let tilt=0,steer=0,vert=0,slide=0,yaw=0,pitch=0,roll=0,boom=1,zoom=1,sweep=0,bias=0,follow=1,match=0,mountRatio=0,walkRatio=0
+ function guide(nodes=traverse){
+  const path=track(nodes)
+  state.auto=path;state.braking=false;state.reach=state.spread=0;state.clock=0;state.walk=false;state.heavy=nodes===eyrie;state.first=false;state.lock=false;state.fold=0;state.phase=0;state.glide=0;state.contacts=0;mountRatio=+state.heavy;walkRatio=0
+  path.at(0,p);path.at(.1,v).sub(p).normalize()
+  yaw=state.yaw=atan2(-v.x,-v.z);pitch=state.pitch=Math.asin(v.y)
+  sweep=nodes===eyrie?.505:nodes[0][0]===1730?1:0;bias=sweep;state.glance=+(sweep===1);follow=1;state.speed=nodes[0][3];tilt=steer=vert=slide=state.bank=roll=0;boom=zoom=1
+  keys.clear()
+ }
+ function kickoff(nodes){
+  guide(nodes)
+  bias=sweep=follow=0
+  state.speed=0;state.auto=null;state.first=true;state.lock=true
+ }
+ function take(){state.auto=null}
+ function ride(){
+  if(state.heavy){state.heavy=false;return true}
+  if(!mount||interior(p)||p.y<lakeLevel+6||world.check(p,2.55,-3.2,1.5,true))return false
+  state.walk=false;state.heavy=true;state.phase=0;state.fold=1;state.glide=0
+  return true
+ }
+ function walk(){
+  if(!state.walk){
+   const land=p.clone(),down=new V(0,-.37,0)
+   for(let i=0;i<45;i++){
+    if(world.move(land,down,true)){
+     if(land.y>lakeLevel+3&&Math.hypot(land.x-p.x,land.z-p.z)<.85){
+      state.walk=true;state.heavy=false;state.speed=vert=0;return true
+     }
+     break
+    }
+   }
+   return false
+  }
+  // A standing rider fits beside shelves that are too close for takeoff.
+  if(world.check(p,1.28,-1.1,1.11,true))return false
+  state.walk=false;vert=6
+  return true
+ }
+ function wheel(d){zoom=M.clamp(zoom*Math.exp(d*.0013),.58,3.2)}
+ function go(dt,room,t){
+  previous.copy(p)
+  const auto=state.auto
+  if(state.heavy){
+   // A brief pressure pulse leads the lowest wing position. The impulse is
+   // balanced over one cycle so a hovering mount never gains height by itself.
+   const rate=1.09+.22*M.smoothstep(vert,0,18)+.09*(1-M.smoothstep(state.speed,0,48))
+   const old=state.phase
+   state.phase=(old+dt*rate*2*Math.PI)%(2*Math.PI)
+   const speed=M.smoothstep(state.speed,34,70)
+   const glide=speed*M.clamp(.37-.94*state.pitch+.29*sin(t*.91)-vert*.027,0,1)
+   state.glide=ease(state.glide,glide,3.8,dt)
+   state.wingGain=(1-state.glide)*(1-.62*state.fold)
+   if(state.phase>=.52&&old<.52)state.beat=state.wingGain>.11
+  }
+  follow=ease(follow,+!!auto,6,dt)
+  bias=ease(bias,auto?sweep*(1-M.smoothstep(state.clock,0,5)):0,4,dt)
+  const glance=auto&&sweep===1?1-M.smoothstep(state.clock,.46,1.53):0
+  state.glance=ease(state.glance,glance,8,dt)
+  if(auto){
+   state.clock+=dt
+   const t=state.clock
+   auto.at(t,v).sub(p)
+   world.move(p,v,false,state.heavy)
+   state.speed=p.distanceTo(previous)/dt
+   auto.at(t+.19,dir).sub(auto.at(t-.09,v)).normalize()
+   const y=abs(dir.y)>.973?state.yaw:atan2(-dir.x,-dir.z)
+   const spin=M.clamp(diff(state.yaw,y),-dt*1.72,dt*1.72)
+   steer=ease(steer,spin/dt,6,dt)
+   state.yaw+=spin;state.pitch=Math.asin(dir.y)
+   if(t>=auto.duration||p.distanceTo(auto.at(t,v))>1.6){state.speed=0;take()}
+  }else{
+   const pressed=(...arr)=>+arr.some(key=>keys.has(key))
+   let turn=M.clamp(pressed('KeyA','ArrowLeft')-pressed('KeyD','ArrowRight')-stick.x,-1,1)
+   const lift=M.clamp(pressed('KeyE','Space','Rise')-pressed('KeyQ','ShiftLeft','ShiftRight','Drop'),-1,1)
+   let angle=M.clamp(pressed('ArrowUp')-pressed('ArrowDown')-stick.y,-1,1)
+   if(state.braking&&!pressed('KeyW','Fwd'))state.braking=false
+   const drive=state.braking?0:M.clamp(pressed('KeyW','Fwd')-pressed('KeyS','Back')+stick.thrust,-1,1)
+   const walk=state.walk,heavy=state.heavy,fast=pressed('KeyB','Boost')
+   const assist=state.target&&state.lock&&!walk
+   let error=0,closing=0
+   if(assist){
+    dir.subVectors(state.target,p)
+    const range=dir.length()
+    if(state.targetVelocity){
+     closing=state.targetVelocity.dot(dir)/Math.max(.1,range)
+     dir.addScaledVector(state.targetVelocity,min(.21,range*.006))
+    }
+    const aim=atan2(-dir.x,-dir.z)
+    error=diff(state.yaw,aim)
+    angle=M.clamp(angle+atan2(dir.y,Math.hypot(dir.x,dir.z))*1.06,-1,1)
+    turn=M.clamp(turn+error*2.25,-1,1)
+   }
+   const k=heavy?3.1:walk?14:assist?13:7.8
+   steer=ease(steer,turn*(walk?2.6:heavy?1.04:assist?3.14:room?1.91:1.55),k,dt)
+   state.yaw+=steer*dt
+   tilt=ease(tilt,angle*1.04,k*.77,dt)
+   state.pitch=ease(state.pitch,tilt,assist?11:5.4,dt)
+   const cruise=walk?12:room?20:heavy?63:78
+   const lockSpeed=assist?M.clamp(dir.length()*.8+closing+23,43,82)*(1-.77*M.smoothstep(abs(error),.36,1.84)):cruise
+   const target=drive*lockSpeed*(drive<0?.48:fast?(state.playing?1.17:1.58):1)
+   const slowing=drive*state.speed<0
+   const accel=state.braking?5.9:slowing?5.3:walk?9:room?4:heavy?1.04:assist&&drive?3.3:drive?1.65:1.34
+   const gravity=walk?0:-sin(state.pitch)*min(1,max(0,state.speed*.09))*(heavy?57:71)
+   state.speed=ease(state.speed,target+gravity/accel,accel,dt)
+   if(!drive&&abs(state.speed)<.08)state.speed=0
+   vert=ease(vert,lift*(room?14:heavy?25:37),k,dt)
+   slide=ease(slide,stick.strafe*(room?11:21),k,dt)
+   forward(state.yaw,walk?0:state.pitch,dir)
+   v.copy(dir).multiplyScalar(state.speed)
+   v.x+=cos(state.yaw)*slide;v.z-=sin(state.yaw)*slide
+   v.y+=walk?-18:vert
+   if(heavy){
+    const push=-cos(state.phase)*state.wingGain
+    v.y+=push*3.54;v.addScaledVector(dir,push*1.54)
+   }
+   v.multiplyScalar(dt)
+   if(world.move(p,v,walk,heavy)){
+    state.contacts++
+    if(!walk&&p.distanceToSquared(previous)<.45*v.lengthSq())state.speed*=Math.exp(-6*dt)
+   }
+  }
+  const amount=state.walk?.035:state.heavy?.4:.65
+  state.bank=ease(state.bank,M.clamp(steer*.68,-1,1)*amount*min(1,.28+abs(state.speed)/37),5.8,dt)
+  yaw+=diff(yaw,state.yaw)*(1-Math.exp(-dt*(state.walk?15:state.first?13:7.1)))
+  pitch=ease(pitch,state.pitch,state.first?12:6,dt);roll=ease(roll,state.bank*.155,3.9,dt)
+ }
+ function update(dt,t,room){
+  const count=Math.ceil(dt*100)
+  state.beat=false
+  for(let i=0;i<count;i++)go(dt/count,room,t)
+  const {speed,bank,walk,heavy}=state
+  const rush=M.smoothstep(abs(speed),8,125)
+  match=ease(match,+!!state.target,4.8,dt)
+  mountRatio=ease(mountRatio,+heavy,4.6,dt)
+  walkRatio=ease(walkRatio,+(walk&&!state.first),7.8,dt)
+  if(heavy){
+   // Sweep both primaries into the direction of travel. Fold by the shorter
+   // unobstructed span when approaching a parapet or turning into a tower.
+   let clearance=1
+   for(const side of [-1,1]){
+    arm.set(side*13.7,-3.6,0).applyAxisAngle(look.set(0,1,0),state.yaw).add(p)
+    clearance=min(clearance,world.boom(p,arm))
+    arm.y+=9;clearance=min(clearance,world.boom(p,arm))
+   }
+   const fold=1-M.smoothstep(clearance,.17,1)
+   state.fold=ease(state.fold,fold,fold>state.fold?22:3.2,dt)
+  }
+  const bob=heavy?-.133*sin(state.phase)*state.wingGain:walk?0:.078*sin(t*3.65)+.041*sin(t*5.14)
+  const body=rider.root
+  body.position.copy(p);body.position.y+=bob
+  body.rotation.set(walk?0:state.pitch*.76+M.clamp(vert*.003,-.08,.08),state.yaw,bank,'YXZ')
+  rider.update(t,dt,state)
+  if(mount&&heavy){
+   mount.root.position.copy(body.position);mount.root.quaternion.copy(body.quaternion)
+   mount.update(t,dt,state)
+  }
+  // A spring follows yaw/pitch independently from the body. Retract immediately
+  // on obstruction, then damp the return so a pillar never flips the camera.
+  const portrait=1-M.smoothstep(camera.aspect,.5,.91)
+  // A slightly closer over-shoulder view eases out into the normal boom.
+  const close=sweep===1?bias*(1-.84*portrait):0
+  const distance=state.first?0:(walk?10.35:12.6+rush*1.1-1.89*close+mountRatio*(10.6+22*portrait))*zoom
+  eye.copy(p);eye.y+=walk?1.8:1.04+match*1.28+mountRatio*1.4
+  if(world.boom(p,eye)<1)eye.copy(p)
+  const aimed=pitch*(state.first?1:.86-.22*follow)
+  const az=yaw+bias*(.099+.442*min(1,camera.aspect*.69)*(1-portrait*(.285+.455*mountRatio)))
+  forward(az,aimed-(walk?.144:.132+match*.074-.053*close),dir)
+  arm.copy(eye).addScaledVector(dir,-distance)
+  const limit=world.boom(eye,arm)
+  boom=min(limit,ease(boom,limit,5,dt))
+  camera.position.lerpVectors(eye,arm,boom)
+  body.visible=boom*distance>(heavy?6.9:4.25)
+  if(mount)mount.root.visible=heavy&&body.visible
+  const lookAngle=state.first?aimed-.037:aimed+.006-match*.054+follow*.049-mountRatio*.122-portrait*(.122-.061*mountRatio)-walkRatio*(.117-.091*portrait)
+  forward(yaw+bias*.099,lookAngle,look)
+  camera.lookAt(look.add(camera.position));camera.rotateZ(roll)
+  camera.fov=ease(camera.fov,(camera.aspect<.83?73:56)+rush*7+(room?7:0),4,dt)
+  camera.updateProjectionMatrix()
+ }
+ guide()
+ return {state,guide,kickoff,update,take,wheel,walk,ride}
+}
