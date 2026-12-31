@@ -1,10 +1,11 @@
+import {fixturePlan} from './path-lights.mjs'
 // Chart the existing flat-shaded surfaces offline. Keep the source buffers
 // in place, including tiny props that cast shadows but do not need a chart.
 import {writeFile,mkdir} from 'node:fs/promises'
 import {gzipSync} from 'node:zlib'
 import {assemble} from '../src/assembly.js'
 import {takeParts,unit,sub,cross} from '../src/mesh.js'
-import {rooms} from '../src/rooms.js'
+import {rooms,walkMaps} from '../src/rooms.js'
 import assert from 'node:assert/strict'
 
 const out=process.argv[2]||'bake/rooms'
@@ -19,8 +20,10 @@ const castOnly=new Set([6,7,19,23,25,26,31,35])
 const skip=new Set([9,10,20,21,24,34,36])
 const pad=7
 const size=4096
-for(const spec of rooms){
+for(const spec of process.argv.includes('--walk')?walkMaps:rooms){
  const {key,origin}=spec
+ const path=walkMaps.includes(spec)
+ if(path)await writeFile(out+'/'+key+'.json',JSON.stringify(fixturePlan(spec)))
  const pieces=spec.parts.map(prefix=>parts.find(m=>m.name.startsWith(prefix)))
  const charts=[],caps=new Map(),uvs=[]
  for(const part of pieces){
@@ -43,9 +46,16 @@ for(const spec of rooms){
     const [A,B,C]=[f[i],f[i+1],f[i+2]].map(point)
     area+=Math.hypot(...cross(sub(B,A),sub(C,A)))/2
    }
-   const round=(key==='common'||key==='office')&&points.length===3&&Math.abs(n[1])>.999&&[4,5,22].includes(id)&&Math.hypot(p[0],p[2])>5&&p[1]<.14
-   if(!round&&area<({stairs:1.4,library:.47,common:.13,office:.095,classroom:.19}[key]))continue
+   const round=(key==='common'||key==='office'||key==='hut')&&points.length===3&&Math.abs(n[1])>.999&&[4,5,22].includes(id)&&Math.hypot(p[0],p[2])>5&&p[1]<(key==='hut'?.34:.14)
+   if(!round&&area<({stairs:1.4,library:.47,common:.13,office:.095,classroom:.19}[key]??(key==='hut'?.115:.36)))continue
    const center=points.reduce((v,p)=>v.map((a,i)=>a+p[i]/points.length),[0,0,0])
+   if(key==='hut'){
+    // Keep the exterior, porch and garden on the changing sun shader.
+    const [X,Y,Z]=center,x=-.6*X-.8*Z,z=.8*X-.6*Z
+    const oct=(u,r)=>Math.max(Math.abs(u),Math.abs(z),.707107*(Math.abs(u)+Math.abs(z)))<=r
+    if(Y<.26||!(oct(x,12.46)||oct(x+20.6,8.58)))continue
+    if(id===2&&n[1]>0)continue
+   }
    const local=sub(center,[0,spec.centerY??spec.half[1],0])
    if(local.some((x,i)=>Math.abs(x)>spec.half[i]-.05&&x*n[i]>0))continue
    if(round&&n[1]<0)continue

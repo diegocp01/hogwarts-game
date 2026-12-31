@@ -13,6 +13,7 @@ from mathutils import Vector
 
 here = Path(__file__).resolve().parent
 check = '--check' in sys.argv
+walk = '--walk' in sys.argv
 size = 4096
 warm = (1., .43, .135)
 cool = (.65, .813, 1.)
@@ -62,6 +63,13 @@ def lights(scene, key):
         for j in range(count):
             theta = 2*math.pi*j/count
             source(x-r*math.sin(theta), y, z+r*math.cos(theta), energy, .24)
+
+    if walk:
+        for lamp in json.loads((here / (key+'.json')).read_text()):
+            direction = lamp.get('normal')
+            window = (lamp['height'], *direction) if direction else None
+            source(*lamp['xyz'], lamp['power'], lamp['width'], cool if window else warm, window)
+        return
 
     sides = (-1, 1)
     if key == 'library':
@@ -142,7 +150,7 @@ def bake(key):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
-    scene.cycles.samples = 256 if start-started<270 else 96
+    scene.cycles.samples = (512 if walk else 256) if start-started<330 else 128
     scene.cycles.seed = 164
     scene.cycles.max_bounces = 6
     scene.cycles.diffuse_bounces = 4
@@ -212,5 +220,6 @@ def bake(key):
     print('Saved',key,stats,flush=True)
 
 
-for room in ('classroom','common','library','office','stairs'):
+paths = ('hut','cloister','passage','entrance','lantern','reading','landing')
+for room in paths if walk else ('classroom','common','library','office','stairs'):
     bake(room)

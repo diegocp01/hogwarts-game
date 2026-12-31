@@ -530,7 +530,16 @@ ${panes}
   vec3 radiance=.8*data/max(vec3(.01),1.-data);
   vec3 fill=min(radiance,vec3(.5));
   float access=smoothstep(.009,.18,lum(fill));
-  shade=mix(shade,shade*(.48+.42*access)+fill*mix(vec3(.92,.8,.65),vec3(.45,.4,.35),night),bakeMix);
+  if(roomId>5.5){
+   // The hut faces open sky. Keep sunlight and live fire over the indirect
+   // pools from the hearth, copper lamps and leaded casements.
+   vec3 bounce=1.-exp(-radiance*exposure);
+   float flame=smoothstep(.022,.24,bounce.r-bounce.b);
+   vec3 tint=mix(mix(vec3(.94,1.,1.16),vec3(.27,.34,.53),night),vec3(1.1,.98,.87),flame);
+   shade=mix(shade,shade*(.36+.26*access)+bounce*tint*1.09,bakeMix);
+  }else{
+   shade=mix(shade,shade*(.48+.42*access)+fill*mix(vec3(.92,.8,.65),vec3(.45,.4,.35),night),bakeMix);
+  }
  }
  #endif
  vec3 c=color*shade+lit*direct*shine+facing*spec*ambient*.87+emission;
@@ -574,7 +583,7 @@ ${panes}
    vec3 reflected=(.11+facing*.22)*spec*(.36+open)+emission;
    adjusted=mix(c,diffuse+reflected,id==28?.52:.81);
    #endif
-   float paneLight=lancet(pos,roomId,.0)*(1.-night)*open;
+   float paneLight=roomId>5.5?0.:lancet(pos,roomId,.0)*(1.-night)*open;
    vec3 daylight=mix(vec3(1.,.98,.89),vec3(1.,.706,.41),dusk);
    adjusted+=(color*1.15+spec*.24)*daylight*paneLight*(.29+.71*max(N.y,0.));
   }else if(id==21){

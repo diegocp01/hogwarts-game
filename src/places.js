@@ -5,7 +5,7 @@ import {hutRoute,eyrie,traverse,pitchAxes,finalApproach,entry,common,library,cla
 export const routes=[
  ['First Flight','Lake · Hall · Pitch',traverse],
  ['Great Hall','Through the stained glass',throughHall.slice(7)],
- ['Grand Staircase','Turn right inside the hall',entry],
+ ['Grand Staircase','Land to reach upper rooms',entry],
  ['Library','Lower west gallery',library],
  ['Gryffindor','Upper west gallery',common],
  ['Defence classroom','North passage',classroom],

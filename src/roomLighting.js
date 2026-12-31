@@ -1,6 +1,7 @@
 import {roomAir} from './roomAir.js'
 import * as T from 'three'
-import {rooms} from './rooms.js'
+import {interior} from './places.js'
+import {rooms,walkMaps} from './rooms.js'
 import {hallAxes} from './survey.js'
 import {lite,mapsPath,useBake} from './quality.js'
 
@@ -65,36 +66,41 @@ function unload(room){
 export function roomLighting(scene,lights){
  const entries={},gains={stairs:1.85,library:4.1,common:2.2,classroom:1.95,office:3.25}
  const hall={key:'hall',origin:[831,3.45,834.5],half:[72,26,17]}
- for(const spec of [hall,...rooms]){
+ for(const spec of [hall,...rooms,...walkMaps]){
   const entry=entries[spec.key]={...spec,status:'skipped',away:0}
   if(!useBake||spec.skip)continue
-  const main=spec.key==='hall'
+  const main=spec.key==='hall',path=walkMaps.includes(spec)
+  if(path)entry.passage=spec.parts[0].toLowerCase()
   const meshes=main?scene.children.filter(m=>m.material===lights.hall):
    spec.parts.map(prefix=>scene.children.find(m=>m.name.startsWith(prefix)))
-  const material=main?lights.hall:lights.bakedInterior()
+  const material=main?lights.hall:spec.key==='hut'?lights.hall.clone():lights.bakedInterior()
   // The program is warmed with a constant UV. The real charts and light
   // texture arrive asynchronously and fade in together, without a shader swap.
   material.defaultAttributeValues.uv1=[0,0]
-  material.uniforms={...lights.uniforms,roomBake:{value:null},bakeMix:{value:0},exposure:{value:gains[spec.key]??1},roomId:{value:rooms.indexOf(spec)+1}}
+  material.uniforms={...lights.uniforms,roomBake:{value:null},bakeMix:{value:0},exposure:{value:gains[spec.key]??(path?2.7:1)},roomId:{value:path?6:rooms.indexOf(spec)+1}}
   for(const mesh of meshes)mesh.material=material
   Object.assign(entry,{meshes,material,status:'idle'})
-  if(!main)entry.air=roomAir(scene,entry)
+  if(!main&&!path)entry.air=roomAir(scene,entry)
  }
  const list=Object.values(entries).filter(e=>e.status!=='skipped')
  function update(p,dt,quality){
   const beam=lights.uniforms.beam.value
   beam.set(0,0)
+  const here=interior(p),label=here.toLowerCase()
+  const crossing=!here||here==='Grand Staircase'||here==='Headmaster’s Lantern'||here==='Entrance Gallery'
   for(const room of list){
    const distance=clearance(room,p)
-   const near=room.key==='hall'?52:32
+   // Request the corridor underfoot or about to open onto the stairwell.
+   // Keep an adjacent chamber's bitmap out of a direct room visit.
+   const near=room.key==='hall'?52:room.key==='hut'?26:room.passage?(crossing?7:0):32
    if(room.air)room.air.visible=room.status==='ready'&&distance<near&&quality<2
-   if(distance<near&&room.status==='idle')load(room)
+   if(room.status==='idle'&&(distance<near||room.passage===label))load(room)
    room.away=distance>near+42?room.away+dt:0
    if(room.away>10&&room.status!=='idle'){unload(room);continue}
    if(room.status==='ready'){
     const mix=room.material.uniforms.bakeMix
     mix.value=Math.min(1,mix.value+dt*2.4)
-    if(room.key!=='hall'&&distance<3){
+    if(room.air&&distance<3){
      beam.set(room.material.uniforms.roomId.value,mix.value*(1-T.MathUtils.smoothstep(distance,0,3)))
     }
    }

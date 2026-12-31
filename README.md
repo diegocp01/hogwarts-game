@@ -4,13 +4,13 @@
 
 Fly from the lake, cross the viaduct, skim the four long tables and slip through the open arch above the high table. The opening flight takes about 48 seconds and finishes over the Quidditch pitch. Touch the scene or press a key at any point to take over.
 
-[Compare the five new room lightmaps against 10a70cc](review/rooms.html) or jump to the [lighting notes and measurements](#interior-lighting).
+[Compare seven lighting changes and see the moving landing](review/campus.html) · [Performance](#school-life-and-performance) · [Earlier room bakes](review/rooms.html)
 
 ## Play locally
 
 Run `npm start` with Node 18 or later and open [127.0.0.1:4638](http://127.0.0.1:4638/). Use a WebGL 2 browser with hardware acceleration. The server listens on this computer only. All modules, images, fonts and sound are included. No install or build step is needed.
 
-**Press R to hear the flight from the start.** Browsers require a first gesture for audio. The compass opens the flight guide. Each route starts at a chosen approach and travels continuously through the same world. Open the guide again if you lose your bearings.
+Audio starts automatically when allowed by the [browser](https://developer.chrome.com/blog/autoplay). If the speaker glows gold, tap it or press **M** to enable sound without interrupting the opening. **R** restarts the flight. The game remembers your mute setting. The compass opens the flight guide. Each route starts at a chosen approach and travels continuously through the same world. Open the guide again if you lose your bearings.
 
 | Action | Keyboard and mouse | Touch |
 | --- | --- | --- |
@@ -19,6 +19,7 @@ Run `npm start` with Node 18 or later and open [127.0.0.1:4638](http://127.0.0.1
 | Turn, climb or dive | Drag the view or use A / D and ↑ / ↓ | Left stick or drag the scene |
 | Rise or descend vertically | Space / Shift | ↑ / ↓ |
 | Land near a floor or take off | X | Land / Take off |
+| Choose a floor on the brass compass | 1–5 | Tap a destination |
 | Summon the Hippogriff in open air or return to the broom | V | Hippogriff / Broom |
 | First person or chase camera | C | Look / Chase |
 | Assist steering at the pitch | T | Track / Release |
@@ -48,15 +49,17 @@ The match is single-player. Only the Seeker is directly playable. The short matc
 
 Take **Great Hall** in the guide to line up on the court. Try landing with X and walking straight ahead. To reach the **Grand Staircase**, turn right just inside the doors and follow the gallery. Fly up the open centre past the portraits and look for the brass signs. The **Library** is the first west passage, **Defence** lies up the north corridor, and **Gryffindor** is farther up on the west side. Continue through the lantern to the top landing for **Dumbledore’s office**. Each of those four guide routes also shows the full path from the court.
 
-Several upper connections require flight. You can walk on the grounds and inside, including up the entrance steps. Most other buildings remain exterior studies.
+**On foot**, follow the same gallery from the Hall to the brass compass at the bottom of the staircase. Stand on it and choose **1** Great Hall, **2** Library, **3** Defence, **4** Gryffindor or **5** Office. The landing carries you through the stairwell and turns to face the corridor. Walk forward to enter the room. To return, walk back onto the compass. The moving landing and these connections are invented for the game. Most other buildings remain exterior studies.
+
+To try the landing quickly, choose **Guide → Grand Staircase** and land with **X**. To catch a conversation, slow down near a pair of students in the [library](http://127.0.0.1:4640/?room=library). The **?** menu remembers your subtitle preference.
 
 Choose **Guide → Hagrid’s Hut** or tap the gold pin in **Aerial view**. The 12-second flight follows the wooden bridge and the standing stones to the pumpkin patch. [Start at the final approach](http://127.0.0.1:4640/?room=hut) in the preview build. Hold **W** to fly through the porch, or press **X** to land and walk in. On touchscreens, tap **Land** and hold **Walk**. Turn left inside to visit the storeroom.
 
 [View the hut](review/Hagrids-Hut.jpg) · [Find it on the map](review/Hagrids-Hut-map.jpg)
 
-With the hut on the map, the full aerial view measured **60.0 FPS and 113–221 draw calls** over 240 frames in Chrome at 1440 × 900 on an Apple M5. Entering by broom with the keyboard and on foot with touch controls produced zero camera contacts. The desktop hut link loaded 13.82 MB and the 390 × 844 touch emulation loaded 10.99 MB at the lake before opening the guide. Both sizes count encoded response bodies from a fresh browser context.
+At commit `7142a14`, the full aerial view measured **60.0 FPS and 113–221 draw calls** over 240 frames in Chrome at 1440 × 900 on an Apple M5. Entering by broom with the keyboard and on foot with touch controls produced zero camera contacts. The desktop hut link loaded 13.82 MB and the 390 × 844 touch emulation loaded 10.99 MB at the lake before opening the guide. Both sizes count encoded response bodies from a fresh browser context.
 
-The route follows the [Studio Tour’s description of the bridge and stone circle](https://www.wbstudiotour.co.uk/it/the-experience/explore-the-tour/sets/the-hogwarts-bridge/). The [official location guide](https://www.harrypotter.com/fact-file/locations/hagrids-hut), [Glencoe filming location](https://www.glencoescotland.com/about-glencoe/harry-potter/) and [Warner Bros. location photographs](https://www.warnerbros.co.jp/harrypotter/feature/locations/) informed the forest setting, roof shapes, chimney and garden. I chose the precise spot on the west slope, dimensions, furniture and doorway clearances to fit this terrain and allow a broom through. The hut uses the game's real-time lighting and fire effects.
+The route follows the [Studio Tour’s description of the bridge and stone circle](https://www.wbstudiotour.co.uk/it/the-experience/explore-the-tour/sets/the-hogwarts-bridge/). The [official location guide](https://www.harrypotter.com/fact-file/locations/hagrids-hut), [Glencoe filming location](https://www.glencoescotland.com/about-glencoe/harry-potter/) and [Warner Bros. location photographs](https://www.warnerbros.co.jp/harrypotter/feature/locations/) informed the forest setting, roof shapes, chimney and garden. I chose the precise spot on the west slope, dimensions, furniture and doorway clearances to fit this terrain and allow a broom through. The hut combines baked light with live daylight and fire effects.
 
 ## Harry’s Quidditch kit
 
@@ -76,6 +79,51 @@ Run `npm run build` to create `dist/`. Upload its contents to a static host supp
 
 Phones default to [Lite](http://127.0.0.1:4640/?quality=lite). Switch graphics in the controls dialog or use [Full](http://127.0.0.1:4640/?quality=full). Changing modes restarts the flight. Lite reduces render resolution, mirror size, shadow atlas size and texture detail. The two texture sets come from the same source images. Regular play downloads only one set.
 
+## School life and performance
+
+[See the seven before and after pairs](http://127.0.0.1:4638/review/campus.html) with `npm start`. The slider changes only the baked contribution at each fixed camera position.
+
+- [177 students](src/campus.js) follow staggered 168-second cycles of breakfast, lessons, study and supper. They change activities, hurry, give way and react to nearby flight. Some travel between benches, class and the galleries. Others keep their seats. [Conversations](src/conversations.js) use named subtitles, gestures and ambient voices. Individual lines have no voice recordings.
+- The [moving landing](src/movingStair.js) connects five stops. Tests walk from the court through the Hall and back from every upper room, then check all 20 ordered pairs of stops. The [clearance tests](tools/clearance.mjs) cover the broom, robes and Hippogriff while banking and turning near obstacles.
+- The renderer skips the exterior when the camera is inside enclosed upper rooms. In [152 matched views](tools/cull-check.mjs) at 720 × 450, average draw calls fell from 60 to 16 and triangles from 1,880,274 to 402,305. The comparison found an average of one pixel per view with a summed RGB difference above four. Students stagger sight checks across frames and still turn their heads on every frame.
+
+### Matched flight against 7142a14
+
+Installed Chrome 159 on an Apple M5 with ANGLE Metal, 1440 × 900, fresh browser contexts and a 6× CPU slowdown. Both runs used the same GPU. The route lasted 48.23 seconds and made zero contacts. MB counts encoded response bodies in decimal units. These are individual runs, so small changes in load time may be noise.
+
+| Measure | 7142a14 | This build |
+| --- | ---: | ---: |
+| Ready | 8.87 s | 8.76 s |
+| Initial download | 13.82 MB | 13.87 MB |
+| Through arrival at the pitch | 14.31 MB | 14.36 MB |
+| First 10 seconds | 60.0 FPS | 60.0 FPS |
+| Great Hall | 51.0 FPS | 60.0 FPS |
+| Full flight | 58.3 FPS | 60.0 FPS |
+| Worst frame interval | 50.0 ms | 16.8 ms |
+| Intervals over 33.4 ms | 27 | 0 |
+| Quality levels visited (0 is highest) | 0, 1, 2 | 0 |
+
+Without throttling, the game was ready in 1.67 seconds. The flight and full match each averaged 60.0 FPS with a 16.8 ms worst interval. **Full zoom-out measured 113–221 draw calls and 60.01 FPS** over 240 frames. A separate keyboard test lost 10–160, won 160–20, then exercised replay and exit. The sound check exercised both autoplay policies, checked signal levels and verified mute on reload.
+
+The phone checks used Chrome touch emulation. A physical phone and a lower-end laptop remain untested. On another computer running the preview locally, open [the device benchmark](http://127.0.0.1:4640/?benchmark) and leave the tab in front until you reach the pitch. **Save results** downloads a local JSON report. Taking control or changing tabs cancels the measurement.
+
+### Lighting on the walking routes
+
+The [latest Cycles pass](art/walk-bakes.json) covers Hagrid’s Hut, the entrance and reading galleries, south cloister, school passage, study landing and headmaster’s lantern. The [141 light placements](tools/path-lights.mjs) are artistic estimates. Each 4096² bake used 512 samples and four diffuse bounces. A single Voyager RTX PRO 6000 Blackwell 96 GB at 345 credits/hour ran Blender 5.2.4 with OptiX. Transfer through release took 167.1 seconds, including 158.93 metered seconds. Voyager charged **16 credits** and confirmed zero active leases.
+
+Full maps range from 640² to 2048², with half the side length in Lite. The hut loads within 26 units. Passage maps load on entry or within seven units on approach from the stairwell or grounds. Each keeps live lighting while streaming.
+
+To make fresh inputs, run `node tools/export-rooms.mjs bake/walk --walk` and copy `tools/bake-rooms.py` to that directory. Validate with `blender -b --factory-startup --python-exit-code 1 -P bake/walk/bake-rooms.py -- --walk --check`. Remove only `--check` to bake on a Cycles GPU. Pack with `node tools/pack-rooms.mjs bake/walk/out bake/walk assets/rooms --walk`. The browser commands below use Playwright, installed Chrome and the running preview.
+
+```sh
+npm test
+GAME_URL=http://127.0.0.1:4640/ CPU=6 ONLY=desktop node tools/profile.mjs /tmp/flight-slow
+node tools/cull-check.mjs
+node tools/audio-check.mjs
+node tools/path-shots.mjs /tmp/walk-views
+ONLY=desktop node tools/play.mjs /tmp/campus-play
+```
+
 ## Interior lighting
 
 [Compare all five rooms](http://127.0.0.1:4638/review/rooms.html) with the development server running, or open [the saved report](review/rooms.html) directly. Pick **Isolate GPU bake** to hold the new real-time effects constant and inspect just the lightmaps. Choose **Fly here** to take control at the selected viewpoint. The regular opening still starts over the lake.
@@ -88,7 +136,7 @@ Phones default to [Lite](http://127.0.0.1:4640/?quality=lite). Switch graphics i
 | [Library](http://127.0.0.1:4640/?room=library&detail) | Pools of light under the arches and on the reading desks |
 | [Dumbledore’s office](http://127.0.0.1:4640/?room=office&detail) | A smaller change around the desktop, instruments and recessed shelves |
 
-The [GLB exporter](tools/export-rooms.mjs) preserves the existing geometry, separates light receivers from other shadow casters and adds a second UV set. The [Cycles script](tools/bake-rooms.py) baked the five rooms at 4096² and 256 samples with four diffuse bounces and 210 lights. The window positions follow the game geometry. Lamp power, bounce colours, daylight angles and exposure are estimates. The shadows on static objects stay fixed. People, time of day, metal highlights, [sunbeams](src/sunbeams.js), [dust and candle glow](src/roomAir.js) and [fire](src/fire.js) still run live. Corridors retain their original lighting.
+The [GLB exporter](tools/export-rooms.mjs) preserves the existing geometry, separates light receivers from other shadow casters and adds a second UV set. The [Cycles script](tools/bake-rooms.py) baked the five rooms at 4096² and 256 samples with four diffuse bounces and 210 lights. The window positions follow the game geometry. Lamp power, bounce colours, daylight angles and exposure are estimates. The shadows on static objects stay fixed. People, time of day, metal highlights, [sunbeams](src/sunbeams.js), [dust and candle glow](src/roomAir.js) and [fire](src/fire.js) still run live. The later walking pass adds corridor lighting separately.
 
 One Voyager session used Blender 5.2.4 with OptiX on one RTX PRO 6000 Blackwell 96 GB at 345 credits/hour. [Per-room results](art/room-bakes.json) cover the five bakes. Including transfer and release, wall time was 120.8 seconds. Voyager billed 111.07 seconds and metered 10.643912 credits. The receipt charged **11 credits**. The GPU was released and zero active leases were verified. The earlier Great Hall bake cost 2 credits separately.
 
@@ -187,9 +235,9 @@ For a baseline use a separate checkout and set `GAME_URL` to its server for the 
 
 The starting point was the [original procedural castle](https://github.com/diegocp01/experiments_and_benchmarks/tree/07a7b635ad9eefb091e70210bf9989016da387a0/hogwarts-gpt-6.3-astra-persistent) and [Astra entry](https://astra-games.ycombinator.com/g/hogwarts-castle-2io). It supplied the exterior, Great Hall, Grand Staircase, landscape, sky, vegetation and materials. This standalone version replaces the inspection camera with a playable rider and opens physical routes through the building.
 
-- [Door cutting](src/apertures.js) clips the existing triangles and interpolates their attributes before the new [galleries](src/galleries.js) and rooms are built. The renderer and [collision system](src/solid.js) consume the same openings. A sparse grid indexes 1,244,754 solid faces. Short substeps sweep stacked spheres for the rider and retract the camera against masonry. Cloth, broom tips, feather tips, students, plants and small ornaments can overlap.
+- [Door cutting](src/apertures.js) clips the existing triangles and interpolates their attributes before the new [galleries](src/galleries.js) and rooms are built. The renderer and [collision system](src/solid.js) consume the same openings. A sparse grid indexes 1,311,290 solid faces including pine trunks. Short substeps sweep the rider, broom and mount, and retract the camera against masonry. [Clearance checks](src/flightClearance.js) gather the robe near stone and limit wings across a full beat. These are approximations. Fine folds and feathers can still graze edges. Students, leaves and small ornaments allow overlap.
 - [Flight](src/flight.js) combines pitch-dependent acceleration, drag, banking and separate camera damping. The [Hippogriff](src/hippogriff.js) turns more slowly, glides, lifts on the downstroke and tests the space on each side before extending its wings.
-- [177 students](src/school.js) eat, study, gesture and walk along timed paths. Nearby students test their view of the rider before turning their heads. [Joint transforms](src/scholars.js) animate groups on the GPU. The [pitch](src/pitch.js) batches spectators and pennants, with [solo and competitive play](src/snitch.js).
+- [177 students](src/school.js) eat, study, talk and walk according to their schedules. Nearby students test their view of the rider before turning their heads. [Joint transforms](src/scholars.js) animate groups on the GPU. The [pitch](src/pitch.js) batches spectators and pennants, with [solo and competitive play](src/snitch.js).
 - [Web Audio](src/sound.js) mixes six local recordings generated for this project with Sound. The original score, *On a Rising Thermal*, uses harp, flute, horn and strings. Wind responds to speed, the hall and stands fade with position, and goals swell the crowd, and wingbeats and catches trigger individual cues. No film music is used.
 
 ## What the plans establish

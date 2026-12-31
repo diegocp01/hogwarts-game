@@ -1,0 +1,42 @@
+#landing {
+ position:absolute;
+ top:calc(max(var(--pad),env(safe-area-inset-top)) + 60px);
+ left:50%;
+ transform:translateX(-50%);
+ max-width:calc(100% - 32px);
+ width:max-content;
+ padding:8px 14px;
+ color:var(--ink);
+ background:#101921e8;
+ border:1px solid #edce895f;
+ border-radius:18px;
+ text-align:center;
+ font:13px/1.45 system-ui;
+ box-shadow:0 3px 19px #0003;
+}
+#landing>div+div{
+ display:flex;
+ gap:6px;
+ margin:7px -5px 1px;
+}
+#landing button{
+ pointer-events:auto;
+ border:1px solid #edd39752;
+ border-radius:9px;
+ font:14px Cinzel,serif;
+ color:var(--gold);
+ padding:8px 10px;
+}
+#landing kbd{margin:0 8px 0 0;border-color:#edd39754}
+#hud.onLanding :is(#speed,#touch,#walk),#hud:has(#landing:not([hidden])) #hint{display:none}
+@media(max-width:700px),(pointer:coarse){
+ #landing kbd{display:none}
+ #landing button{min-height:44px}
+}
+@media(max-width:570px){
+ #landing>div+div{display:grid;grid-template-columns:1fr 1fr}
+}
+@media(max-height:500px) and (min-width:700px){
+ #landing{top:max(12px,env(safe-area-inset-top));max-width:43%}
+ #landing button{font-size:12px;padding:6px}
+}

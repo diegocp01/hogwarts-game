@@ -1,6 +1,7 @@
 import {Vector3 as V,MathUtils as M} from '../vendor/three.module.js'
 import {eyrie,traverse,track} from './path.js'
 import {interior} from './places.js'
+import {flightClearance} from './flightClearance.js'
 import {lakeLevel} from './survey.js'
 const {sin,cos,atan2,max,min,abs}=Math
 const ease=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-dt*k))
@@ -9,10 +10,14 @@ function forward(yaw,pitch,out){
  return out.set(-sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch))
 }
 export function pilot(camera,rider,world,mount){
+ const clearance=flightClearance()
  const p=new V(),dir=new V(),v=new V(),eye=new V(),arm=new V(),previous=new V(),look=new V()
  const keys=new Set(),stick={x:0,y:0,thrust:0,strafe:0},state={p,keys,stick,speed:0,reach:0,spread:0,bank:0,pitch:0,yaw:0,walk:false,heavy:false,beat:false,phase:0,glide:0,fold:0,contacts:0,auto:null,clock:0}
  let tilt=0,steer=0,vert=0,slide=0,yaw=0,pitch=0,roll=0,boom=1,zoom=1,sweep=0,bias=0,follow=1,match=0,mountRatio=0,walkRatio=0,eyeLift=1,groundRush=0
+ const bodyPitch=()=>state.pitch*.76+M.clamp(vert*.003,-.08,.08)
+ const hull=(heavy=state.heavy)=>clearance.hull(heavy,state.yaw,bodyPitch(),state.bank)
  function guide(nodes=traverse){
+  state.landing?.cancel()
   const path=track(nodes)
   state.auto=path;state.braking=false;state.reach=state.spread=0;state.clock=0;state.walk=false;state.heavy=nodes===eyrie;state.first=false;state.lock=false;state.fold=0;state.phase=0;state.glide=0;state.contacts=0;mountRatio=+state.heavy;walkRatio=0
   path.at(0,p);path.at(.1,v).sub(p).normalize()
@@ -27,12 +32,17 @@ export function pilot(camera,rider,world,mount){
  }
  function take(){state.auto=null}
  function ride(){
-  if(state.heavy){state.heavy=false;return true}
-  if(!mount||interior(p)||p.y<lakeLevel+6||world.check(p,2.55,-3.2,1.5,true))return false
+  if(state.landing?.moving)return false
+  if(state.heavy){
+   if(world.hullContact?.(p,hull(false)))return false
+   state.heavy=false;return true
+  }
+  if(!mount||interior(p)||p.y<lakeLevel+6||world.check(p,2.55,-3.2,1.5,true)||world.hullContact?.(p,hull(true)))return false
   state.walk=false;state.heavy=true;state.phase=0;state.fold=1;state.glide=0
   return true
  }
  function walk(){
+  if(state.landing?.moving)return false
   if(!state.walk){
    const land=p.clone(),down=new V(0,-.37,0)
    for(let i=0;i<45;i++){
@@ -46,7 +56,7 @@ export function pilot(camera,rider,world,mount){
    return false
   }
   // A standing rider fits beside shelves that are too close for takeoff.
-  if(world.check(p,1.28,-1.1,1.11,true))return false
+  if(world.check(p,1.28,-1.1,1.11,true)||world.hullContact?.(p,hull(false)))return false
   state.walk=false;vert=6
   return true
  }
@@ -74,7 +84,7 @@ export function pilot(camera,rider,world,mount){
    state.clock+=dt
    const t=state.clock
    auto.at(t,v).sub(p)
-   world.move(p,v,false,state.heavy)
+   world.move(p,v,false,state.heavy,hull())
    state.speed=p.distanceTo(previous)/dt
    auto.at(t+.19,dir).sub(auto.at(t-.09,v)).normalize()
    const y=abs(dir.y)>.973?state.yaw:atan2(-dir.x,-dir.z)
@@ -82,7 +92,11 @@ export function pilot(camera,rider,world,mount){
    steer=ease(steer,spin/dt,6,dt)
    state.yaw+=spin;state.pitch=Math.asin(dir.y)
    if(t>=auto.duration||p.distanceTo(auto.at(t,v))>1.6){state.speed=0;take()}
+  }else if(state.walk&&state.landing?.advance(dt)){
+   state.speed=state.landing.step||0
+   steer=tilt=vert=slide=state.pitch=0
   }else{
+   const prevYaw=state.yaw,prevPitch=state.pitch,prevVert=vert
    const pressed=(...arr)=>+arr.some(key=>keys.has(key))
    let turn=M.clamp(pressed('KeyA','ArrowLeft')-pressed('KeyD','ArrowRight')-stick.x,-1,1)
    const lift=M.clamp(pressed('KeyE','Space','Rise')-pressed('KeyQ','ShiftLeft','ShiftRight','Drop'),-1,1)
@@ -128,9 +142,21 @@ export function pilot(camera,rider,world,mount){
     v.y+=push*3.54;v.addScaledVector(dir,push*1.54)
    }
    v.multiplyScalar(dt)
-   if(world.move(p,v,walk,heavy)){
+   const shape=walk?null:hull()
+   if(world.move(p,v,walk,heavy,shape)){
     state.contacts++
-    if(!walk&&p.distanceToSquared(previous)<.45*v.lengthSq())state.speed*=Math.exp(-6*dt)
+    // A narrow passage can fit the current attitude but not the proposed
+    // turn. Keep the previous clear attitude until the rider backs out.
+    if(shape&&world.hullContact?.(p,shape)){
+     p.copy(previous)
+     state.yaw=prevYaw;state.pitch=prevPitch;vert=prevVert
+    }
+    // Stop feeding thrust into a blocked handle. A glancing impact can
+    // still slide along the wall without losing the tangential speed.
+    if(!walk&&v.lengthSq()>1e-10){
+     const progress=arm.subVectors(p,previous).dot(v)/v.lengthSq()
+     if(progress<.45)state.speed*=min(Math.exp(-6*dt),Math.sqrt(max(0,progress)/.45))
+    }
    }
   }
   const amount=state.walk?.035:state.heavy?.4:.65
@@ -147,23 +173,12 @@ export function pilot(camera,rider,world,mount){
   match=ease(match,+!!state.target,4.8,dt)
   mountRatio=ease(mountRatio,+heavy,4.6,dt)
   walkRatio=ease(walkRatio,+(walk&&!state.first),7.8,dt)
-  if(heavy){
-   // Sweep both primaries into the direction of travel. Fold by the shorter
-   // unobstructed span when approaching a parapet or turning into a tower.
-   let clearance=1
-   for(const side of [-1,1]){
-    arm.set(side*13.7,-3.6,0).applyAxisAngle(look.set(0,1,0),state.yaw).add(p)
-    clearance=min(clearance,world.boom(p,arm))
-    arm.y+=9;clearance=min(clearance,world.boom(p,arm))
-   }
-   const fold=1-M.smoothstep(clearance,.17,1)
-   state.fold=ease(state.fold,fold,fold>state.fold?22:3.2,dt)
-  }
   const bob=heavy?-.133*sin(state.phase)*state.wingGain:walk?0:.078*sin(t*3.65)+.041*sin(t*5.14)
   const body=rider.root
   body.position.copy(p);body.position.y+=bob
-  body.rotation.set(walk?0:state.pitch*.76+M.clamp(vert*.003,-.08,.08),state.yaw,bank,'YXZ')
-  rider.update(t,dt,state)
+  body.rotation.set(walk?0:bodyPitch(),state.yaw,bank,'YXZ')
+  if(heavy&&world.obstructed)clearance.wings(world,body.position,body.quaternion,state,dt)
+  rider.update(t,dt,state,world)
   if(mount&&heavy){
    mount.root.position.copy(body.position);mount.root.quaternion.copy(body.quaternion)
    mount.update(t,dt,state)

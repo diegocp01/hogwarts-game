@@ -1,3 +1,4 @@
+import {captionToggle} from './school.js'
 import {hutRoute} from './path.js'
 import {lite} from './quality.js'
 import {routes} from './places.js'
@@ -12,14 +13,13 @@ export function controls(flight,sound,light,overview,game){
  let currentHint=intro
  $('#hint').innerHTML=intro
  function interact(){
-  if(!started){started=true;sound.start()}
+  started=true;sound.start()
   flight.take();activity=performance.now();overview(false)
-  $('#sound use').setAttribute('href',sound.enabled?'#volume':'#mute')
  }
  function flash(message){note=performance.now()+2350;$('#hint').textContent=message}
- function walk(){if(flight.state.playing)return;flash(flight.walk()?(flight.state.walk?(touch?'Hold Walk to move · Tap Take off to fly':'W to walk · X to take off'):'Broomstick'):flight.state.walk?'Step clear of walls and furniture to take off':'Come closer to solid ground to land')}
+ function walk(){if(flight.state.playing||flight.state.landing?.moving)return;flash(flight.walk()?(flight.state.walk?(touch?'Hold Walk to move · Tap Take off to fly':'W to walk · X to take off'):'Broomstick'):flight.state.walk?'Step clear of walls and furniture to take off':'Come closer to solid ground to land')}
  function lock(){if(flight.state.target)flight.state.lock=!flight.state.lock}
- function ride(){if(flight.state.playing)return;flash(flight.ride()?(flight.state.heavy?'Hippogriff':'Broomstick'):'Fly higher into open air to summon the Hippogriff')}
+ function ride(){if(flight.state.playing||flight.state.landing?.moving)return;flash(flight.ride()?(flight.state.heavy?'Hippogriff':'Broomstick'):'Fly higher into open air to summon the Hippogriff')}
  function first(){if(game.frozen)return;flight.state.first=!flight.state.first}
  function reset(){keys.clear();drag=steer=null;stick.x=stick.y=0;$('#stick i').style.transform=''}
  function play(){
@@ -38,7 +38,7 @@ export function controls(flight,sound,light,overview,game){
  pin.onclick=()=>{interact();restart(hutRoute)}
  function guide(){
   reset()
-  sheet.innerHTML='<small>Hogwarts</small><h2>Flight guide</h2><p>Ride along from the lake, court or pitch. Touch the scene or press any key to take over.</p><div class="routes"><button id="playmatch">House match<span>7 v 7  ·  Play as Seeker</span></button>'+routes.map(([name,desc],i)=>'<button data-route="'+i+'">'+name+'<span>'+desc+'</span></button>').join('')+'<button id="overview">Aerial view<span>See the entire castle</span></button></div>'
+  sheet.innerHTML='<small>Hogwarts</small><h2>Flight guide</h2><p>Ride along a route, or land at the Grand Staircase to travel on foot. Touch the scene or press any key to take over.</p><div class="routes"><button id="playmatch">House match<span>7 v 7  ·  Play as Seeker</span></button>'+routes.map(([name,desc],i)=>'<button data-route="'+i+'">'+name+'<span>'+desc+'</span></button>').join('')+'<button id="overview">Aerial view<span>See the entire castle</span></button></div>'
   sheet.querySelectorAll('[data-route]').forEach(el=>el.onclick=()=>{
    dialog.close();restart(routes[el.dataset.route][2])
   })
@@ -50,7 +50,8 @@ export function controls(flight,sound,light,overview,game){
   reset()
   sheet.innerHTML='<small>First Flight</small><h2>Controls</h2><p>Drag to steer and pitch. Release to level out. Point down while flying to gain speed.</p><p>In a match, catch the Snitch before Vesper. Track steers while you fly. Get within reach to grab it. A goal earns 10 points. The catch earns 150 and ends play.</p>'+
    (touch?'<p>Hold Fly with your right thumb and use the left stick to turn, climb or dive. Tap the arrows to change height while hovering. Hold Brake to reverse. Tap Hippogriff while in open air to change mounts. Use Track on the pitch to assist with steering.</p>':'<dl>'+
-   [['W / S','Fly / brake, then reverse'],['A / D','Turn left / right'],['↑ / ↓','Climb / dive'],['Space / Shift','Rise / descend'],['X','Land nearby / take off'],['V','Hippogriff / broom in open air'],['C','First person / chase'],['T','Track Snitch at the pitch'],['J / Esc','House match / exit'],['P','Replay or skip after a match'],['B','Boost while flying'],['Scroll','Chase distance'],['G / R','Guide / restart flight'],['M / L','Sound / light'],['H','Hide controls'],['F','Fullscreen']].map(([a,b])=>'<dt><kbd>'+a+'</kbd></dt><dd>'+b+'</dd>').join('')+'</dl>')+'<div class="settings"><button id="resume">Resume</button><button id="quality">Switch to '+(lite?'full':'lite')+' graphics ↻</button></div><p class="reload">Changing graphics restarts the flight.</p>'
+   [['W / S','Fly / brake, then reverse'],['A / D','Turn left / right'],['↑ / ↓','Climb / dive'],['Space / Shift','Rise / descend'],['X','Land nearby / take off'],['V','Hippogriff / broom in open air'],['C','First person / chase'],['T','Track Snitch at the pitch'],['J / Esc','House match / exit'],['P','Replay or skip after a match'],['B','Boost while flying'],['Scroll','Chase distance'],['G / R','Guide / restart flight'],['M / L','Sound / light'],['H','Hide controls'],['F','Fullscreen']].map(([a,b])=>'<dt><kbd>'+a+'</kbd></dt><dd>'+b+'</dd>').join('')+'</dl>')+'<div class="settings"><button id="resume">Resume</button><button id="subtitles"></button><button id="quality">Switch to '+(lite?'full':'lite')+' graphics ↻</button></div><p class="reload">Changing graphics restarts the flight.</p>'
+  captionToggle($('#subtitles'))
   $('#quality').onclick=()=>{
    const next=new URL(location.href)
    next.searchParams.set('quality',lite?'full':'lite')
@@ -58,10 +59,17 @@ export function controls(flight,sound,light,overview,game){
   }
   $('#resume').onclick=()=>dialog.close();dialog.showModal()
  }
- function volume(){
-  if(started)sound.toggle()
-  interact()
- }
+ // Hearing the opening score should never cancel the opening flight.
+ const speaker=$('#sound')
+ function volume(){sound.toggle()}
+ sound.onChange(active=>{
+  const label=active?'Mute sound':'Enable sound'
+  speaker.querySelector('use').setAttribute('href',active?'#volume':'#mute')
+  speaker.setAttribute('aria-label',label)
+  speaker.setAttribute('aria-pressed',String(active))
+  speaker.title=label+' (M)'
+  speaker.classList.toggle('unlock',sound.locked)
+ })
  const actions={KeyJ:play,KeyP:game.watch,Escape:()=>{if(flight.state.playing)leave()},KeyV:ride,KeyT:lock,KeyX:walk,KeyC:first,KeyR:()=>restart(),KeyG:guide,Slash:help,KeyL:light,KeyM:volume,KeyH:()=>hud.hidden=!hud.hidden,KeyF:()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()}
  $('#close').onclick=()=>dialog.close()
  dialog.onclick=e=>{if(e.target===dialog)dialog.close()}

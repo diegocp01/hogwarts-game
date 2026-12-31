@@ -39,6 +39,28 @@ function corridor(length,w,y,h,colour){
   }
  })
 }
+
+// The moving landing departs above the handrail. Keep a walker who has
+// missed the brass compass on solid ground, even at the high lantern.
+function balustrade(x,z,X,Z,y){
+ segment(x,z,X,Z,length=>{
+  const n=Math.ceil(length/1.38)
+  block(0,y,0,length,.3,.46,MARBLE)
+  block(0,y+1.98,0,length,.23,.31,WOOD)
+  block(0,y+2.21,0,length,.08,.25,BRASS)
+  for(let j=0;j<=n;j++){
+   const a=length*(j/n-.5)
+   if(!j||j===n){
+    block(a,y,0,.45,2.36,.45,MARBLE)
+    block(a,y+2.36,0,.54,.12,.54,GILT)
+    turn(a,y+2.48,0,.24,.07,.27,BRASS,6)
+   }else{
+    turn(a,y+.29,0,.115,.115,1.71,IRON,6)
+    turn(a,y+1.08,0,.21,.21,.13,BRASS,6)
+   }
+  }
+ })
+}
 export function galleries(){
  place(baseX,0,baseZ,bearing,()=>{
   place(77.08,3.454,0,half,()=>opening(0,0,0,10.49,19.52,3.04,10.49,19.6,WALL,.9,true,.38,24))
@@ -53,15 +75,26 @@ export function galleries(){
  })
  finish('Open oak threshold and lake arch')
  place(baseX,0,baseZ,bearing,()=>{
+  // Join the end of the Hall paving to the vestibule across the old wall
+  // cavity. The nose and carpet are shallow enough to cross in both directions.
+  block(69.85,2.57,-15.36,11.46,.96,3.48,PAVING)
+  block(69.85,3.53,-15.36,7.1,.04,3.48,FABRIC,.18)
+  for(const s of [-1,1])block(69.85+s*3.18,3.57,-15.36,.12,.018,3.48,GILT)
   place(69.85,0,-37.14,half,()=>corridor(41.22,11.47,3.454,14.95,.18))
   place(69.85,3.454,-16.54,0,()=>opening(0,0,0,10.64,14.43,.77,11.56,15.05,TRIM,1,true,.54))
  })
  block(850.3,2.83,741.1,19.53,.61,10.68,MARBLE)
  // The passage mouth meets the oblique face of the drum.
  block(840.24,2.83,734.55,11.5,.61,11.25,MARBLE)
+ const ledge=[[840.8,745.7],[840.8,739.85],[834.8,739.85],[834.8,729.2],[845.7,729.2],[845.7,736],[859,736]]
+ for(let i=1;i<ledge.length;i++)balustrade(...ledge[i-1],...ledge[i],3.44)
  finish('Entrance gallery','chamber')
  for(const [i,[x,z,X,Z,w,y,h]] of links.entries()){
   segment(x,z,X,Z,l=>corridor(l+.34,w,y,h,i===1?.26:.71))
+  if(i>=2){
+   const dx=X-x,dz=Z-z,s=(w-.65)/(2*Math.hypot(dx,dz))
+   balustrade(x-s*dz,z+s*dx,x+s*dz,z-s*dx,y)
+  }
   finish(['Reading gallery','South cloister','School passage','Study landing'][i],'chamber')
  }
  // Observatory-like light well at the head of the portrait stair.
