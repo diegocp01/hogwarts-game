@@ -34,3 +34,22 @@ On a Linux NVIDIA machine with Node, Python 3, npm, FFmpeg with NVENC, and ffpro
 The edit uses the first seeded match with forward thrust and tracking. The recorder verifies the winning catch and samples the last play from the game's replay buffer. The overlay reads the score from that match. The mix uses the existing six audio assets and the actual times of wing strokes logged during capture.
 
 Collect `out/Hogwarts-First-Flight-4K.mp4`, `out/timeline.json` and `out/streams.json`. The other movies are intermediate files. The scripts neither rent nor release machines. Release any leased machine after downloading the result.
+
+## Gameplay edit
+
+The 71-second gameplay cut keeps the titles and selected shots from the first film. It uses the two local Mac recordings from 2.43.38 PM and 2.43.58 PM on December 31. The drag, ascent, collision at the Clock Tower and approach to the pitch come from the player. The two captures have different window bounds, so the crops in `edit.py` are specific to those files. Their audio is excluded.
+
+`play.mjs` drives actual Chrome mouse and keyboard events on the game running in a disposable directory. It records the whole viewport, including the live HUD. It uses the normal match simulation with assist enabled and checks the winner and the replay state. A pointer follows DOM coordinates, a circle marks each press and the active W key lights up. These recording aids stay in the staged copy.
+
+To rebuild, install Chrome, Playwright, Python 3 and FFmpeg with libx264. Set `PLAYWRIGHT_MODULE` to the absolute path of Playwright’s `index.mjs` if needed. Provide the paths to the original movie and recordings as `FILM`, `SHORT` and `LONG`. From the repository root run the following commands.
+
+```sh
+npm run build
+stage=$(mktemp -d)
+node tools/trailer/stage.mjs "$stage" --hud
+(cd "$stage" && node play.mjs --preview)
+(cd "$stage" && node play.mjs)
+python3 tools/trailer/edit.py "$FILM" "$SHORT" "$LONG" "$stage/takes" "$stage/out"
+```
+
+The final file is `out/Hogwarts-First-Flight-Gameplay-4K.mp4` in the staging directory. The intermediate JPEGs and silent picture can be discarded after verification. The 1280 × 720 CSS viewport uses three physical pixels per CSS pixel on each axis. Each full-size capture checks the JPEG dimensions separately from the renderer resolution. The edit skips the initial compositor frame of each tab and preserves the input timing at 30 fps.

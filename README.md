@@ -8,7 +8,9 @@ Fly from the lake, cross the viaduct, skim the four long tables and slip through
 
 ## 4K gameplay trailer
 
-The 54-second local movie, `Hogwarts-First-Flight-4K.mp4`, stays out of Git and the web download. The [trailer tools](tools/trailer/) run the game at fixed time steps. The edit combines the live chase camera, a first-person pursuit, custom tracking shots and the game's replay of a completed match. The lake approach, viaduct and Hall are sped up. The score and sound effects come from the game.
+The 71-second **Hogwarts-First-Flight-Gameplay-4K.mp4** combines two player recordings with new full-window Chrome captures of the Great Hall, the mount switch and a winning House match. The HUD, score and steering assist come from the running game. The additional Chrome shots use scripted mouse and keyboard input, with a pointer, click ring and pressed-key highlight added during recording. The original screen recordings are cropped and scaled to the 3840 × 2160 master. Both edits stay local.
+
+The original 54-second local movie, `Hogwarts-First-Flight-4K.mp4`, stays out of Git and the web download. The [trailer tools](tools/trailer/) run the game at fixed time steps. The edit combines the live chase camera, a first-person pursuit, custom tracking shots and the game's replay of a completed match. The lake approach, viaduct and Hall are sped up. The score and sound effects come from the game.
 
 ## Play locally
 
@@ -40,6 +42,8 @@ Let go to level out and coast. For a fast dive, pitch down while moving forward.
 Open the [head-on approach](http://127.0.0.1:4638/?impact=wall) or [glancing approach](http://127.0.0.1:4638/?impact=glance). Both start hovering outside the Great Hall. Hold **W** or **Fly** through contact. Release to coast, brake to back out, or turn away. **R** restores the normal opening.
 
 The [collision grid](src/solid.js) reports the point, outward normal and material under the broom or rider. The [impact solver](src/impact.js) applies restitution to closing speed and limits friction by the normal impulse. A hit away from the saddle also turns the broom. Harry braces, his robe bunches up, and the camera coasts forward within its usual clearance limits. The rider stays mounted. The surface coefficients are tuned estimates. The lake uses the existing minimum flight height and spray, with no underwater simulation.
+
+The impact sound comes from six trimmed Sound effects in one 48 KB file. Head-on hits layer a wooden knock and a low thud. A fast slide adds a dry scrape, timber rattles, and water splashes. Contact speed sets the volume. The impact event plays once, even when several collision shapes touch the same wall.
 
 In Chrome, holding forward on those two runs gave a rebound from 86 km/h to 20 km/h backwards and a slide from 85 km/h to 64 km/h respectively. Both runs registered one impact and zero camera intersections on desktop and in touch emulation. The [regression tests](tools/impacts.mjs) include straight impacts at 24, 30, 60, 120 and 144 Hz, plus seam, corner, friction, lift and recovery checks.
 
@@ -284,7 +288,7 @@ The starting point was the [original procedural castle](https://github.com/diego
 - [Door cutting](src/apertures.js) clips the existing triangles and interpolates their attributes before the new [galleries](src/galleries.js) and rooms are built. The renderer and [collision system](src/solid.js) consume the same openings. A sparse grid indexes 1,311,290 solid faces including pine trunks. Short substeps sweep the rider, broom and mount, and retract the camera against masonry. [Clearance checks](src/flightClearance.js) gather the robe near stone and limit wings across a full beat. These are approximations. Fine folds and feathers can still graze edges. Students, leaves and small ornaments allow overlap.
 - [Flight](src/flight.js) combines pitch-dependent acceleration, drag, banking and separate camera damping. The [Hippogriff](src/hippogriff.js) turns more slowly, glides, lifts on the downstroke and tests the space on each side before extending its wings.
 - [177 students](src/school.js) eat, study, talk and walk according to their schedules. Nearby students test their view of the rider before turning their heads. [Joint transforms](src/scholars.js) animate groups on the GPU. The [pitch](src/pitch.js) batches spectators and pennants, with [solo and competitive play](src/snitch.js).
-- [Web Audio](src/sound.js) mixes six local recordings generated for this project with Sound. The original score, *On a Rising Thermal*, uses harp, flute, horn and strings. Wind responds to speed, the hall and stands fade with position, and goals swell the crowd, and wingbeats and catches trigger individual cues. No film music is used.
+- [Web Audio](src/sound.js) mixes the six original tracks and a bank of impact sounds made for this project with Sound. The original score, *On a Rising Thermal*, uses harp, flute, horn and strings. Wind responds to speed, the hall and stands fade with position, and goals swell the crowd, and wingbeats and catches trigger individual cues. No film music is used.
 
 ## What the plans establish
 

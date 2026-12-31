@@ -1,34 +1,3 @@
-// Short, unpitched transients. Mix a body knock with a separately driven
-// scrape so skimming a wall doesn't sound like hitting it squarely.
-function contactSounds(context) {
-  const rate = 24000;
-  const sounds = {};
-  for (const name of ['stone', 'wood', 'earth', 'water', 'scrape']) {
-    const buffer = context.createBuffer(1, rate * .45, rate);
-    const data = buffer.getChannelData(0);
-    const wood = name === 'wood', soft = name === 'earth';
-    let low = 0, mid = 0, grain = 0;
-    for (let i = 0; i < data.length; i++) {
-      const t = i / rate, noise = Math.random() * 2 - 1;
-      mid += .34 * (noise - mid);
-      low += .036 * (mid - low);
-      if (i % 97 === 0) grain = Math.random();
-      if (name === 'water') {
-        data[i] = (1.7 * low + (mid - low) * grain * .72) * Math.exp(-9 * t);
-      } else if (name === 'scrape') {
-        data[i] = (mid - low) * (.13 + .7 * grain) * Math.exp(-12 * t);
-      } else {
-        const thud = Math.sin(t * (wood ? 731 : 439) + 4 * (1 - Math.exp(-58 * t)));
-        const snap = wood ? Math.sin(1280 * t) + mid : noise;
-        data[i] = (.55 * thud + .68 * low) * Math.exp(-(soft ? 31 : 21) * t)
-          + (soft ? .12 : .42) * snap * Math.exp(-85 * t);
-      }
-    }
-    sounds[name] = buffer;
-  }
-  return sounds;
-}
-
 // Independent stereo loops. Only the wind changes playback speed.
 // AudioParam smoothing keeps the audio clock independent of RAF.
 export function createSound() {
@@ -67,14 +36,36 @@ export function createSound() {
     });
   }
 
-  function play(buffer, level, rate = 1) {
+  function play(buffer, level, rate = 1, slot) {
     const source = context.createBufferSource();
     const gain = context.createGain();
     source.buffer = buffer;
     source.playbackRate.value = rate;
     gain.gain.value = level;
     source.connect(gain).connect(master);
-    source.start();
+    if (slot === undefined) source.start();
+    else source.start(0, slot * .75, .72);
+  }
+
+  // Each 750 ms slot in impacts.mp3 holds one trimmed take, including its
+  // decay and a silent guard. Closing speed drives the blow, slip the brush.
+  function contact({ surface, strength, slip }, heavy) {
+    if (!knocks) return;
+    const force = Math.sqrt(strength);
+    const rate = (heavy ? .92 : 1.02) - .045 * strength;
+    if (surface === 'water') {
+      play(knocks, .54 * force, rate, 5);
+      return;
+    }
+    const soft = surface === 'earth';
+    if (!soft) play(knocks, .39 * force, rate, strength < .35 ? 0 : 1);
+    if (soft || strength > .25) {
+      play(knocks, (soft ? .32 : .48) * strength, rate, 2);
+    }
+    // A resonant rattle on timber, a dry scuff on masonry or turf.
+    const rub = Math.min(1, slip / 58);
+    if (surface === 'wood') play(knocks, .19 * force, rate, 3);
+    else if (slip > 5) play(knocks, .20 * rub, rate, 4);
   }
 
   // Construct the audio device during scene setup. On some systems opening
@@ -94,7 +85,7 @@ export function createSound() {
       }
       master = context.createGain();
       master.connect(context.destination);
-      knocks = contactSounds(context);
+      load('impacts', buffer => { knocks = buffer; });
       loop('wind', 2000);
       loop('score', 17000);
       loop('hall', 680);
@@ -152,12 +143,7 @@ export function createSound() {
     const strike = impact && impact !== lastImpact && impact.age <= dt;
     lastImpact = impact;
     if (!started || !context || !enabled || !dt) return;
-    if (strike && active()) {
-      const { surface, strength, slip } = impact;
-      const rate = (heavy ? .88 : 1.1) - strength * .21;
-      play(knocks[surface], .73 * Math.sqrt(strength), rate);
-      if (slip > 5 && surface !== 'water') play(knocks.scrape, .43 * Math.min(1, slip / 58), rate);
-    }
+    if (strike && active()) contact(impact, heavy);
     const v = walk ? 0 : Math.min(1, Math.abs(speed) / 125);
     const time = context.currentTime;
     if (goal) goalAt = time;

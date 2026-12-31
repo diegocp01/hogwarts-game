@@ -242,3 +242,26 @@ now use those vogayer gpus to render a video demo and trailer of the game, 4k, a
 
 and delte from these folder any videos or images that arent iseful anymore and miught be ssd heavy
 ```
+
+```text
+'**[Watch Hogwarts — First Flight in 4K](/Users/diego/Downloads/hogwarts-gpt-6.3-astra-v2/Hogwarts-First-Flight-4K.mp4)**
+
+
+
+54 seconds of actual gameplay, edited into a cinematic trailer with original music.
+
+- Harry flying over the lake and through five castle interiors.
+- Hippogriff flight with improved wind-responsive feathers.
+- Quidditch highlights ending with a winning Snitch catch.
+- **3840 × 2160, 30 FPS, 592 MB.** All 1,620 frames verified.
+- **22 Voyager credits spent.** Both GPU machines released.
+- **70.6 MB of duplicate images deleted**, plus temporary renders.
+
+Everything is saved locally. Nothing published.' I like the video, but it doesn't look that it's a game. It looks like it's a video, like for example when it's a game, you can see the HUD telling the user, oh, you go up with W, you go right. You know what I'm saying? It has to look, the, some sections have to look more like screen recording because people don't really like videos. They like more when I do a screen recording and you can see my mouse. So if you want, I'm also gonna do some flights and I'm gonna do some videos so you can add those where you can see my mouse and my mouse clicks and my mouse drags. And also in the video, it should be able to see the HUD. You understand what I'm saying? So here are the videos  'see the latest screen recoridng in downloads' also the sound when harry hits someting is weird, use the jative codex sound engine to fix that, the use vogayer gpus as needed aslo to re make the 4k video or edit hte parts needed, go.
+
+
+
+
+
+Also, on the video, I like that it looks like a trailer and it also looks like a demo. You have to make them look both. Like I like the introduction, the title, but then it also should look like I'm playing like with the mouse, you know the vibe. 4K please, spectacular video, spawn some subagents 6.3 astra as video prodceer, video game marketing folk, game dev, etc to give you feedback
+```

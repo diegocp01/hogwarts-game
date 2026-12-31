@@ -11,6 +11,12 @@ for(const allow of [false,true]){
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.addInitScript(()=>{
+   const start=AudioBufferSourceNode.prototype.start
+   window.impacts=[]
+   AudioBufferSourceNode.prototype.start=function(...args){
+    if(args.length===3)impacts.push({offset:args[1],duration:args[2],length:this.buffer.duration})
+    return start.apply(this,args)
+   }
    const create=AudioContext.prototype.createGain
    AudioContext.prototype.createGain=function(){
     const node=create.call(this)
@@ -47,6 +53,21 @@ for(const allow of [false,true]){
   assert(await page.evaluate(()=>!flight.flight.state.auto))
   await page.keyboard.press('m')
   await audible()
+  if(allow){
+   for(const [route,offsets] of [['wall',[.75,1.5]],['glance',[.75,1.5,3]]]){
+    await page.goto(new URL('?impact='+route,base).href)
+    await page.waitForFunction(()=>window.flight)
+    await audible()
+    await page.keyboard.down('w')
+    await page.waitForFunction(()=>window.impacts.length>0)
+    await page.keyboard.up('w')
+    await page.waitForTimeout(350)
+    const hits=await page.evaluate(()=>window.impacts)
+    assert.deepEqual(hits.map(h=>h.offset),offsets,route+' impact layers')
+    assert(hits.every(h=>h.duration<.75&&h.length>=4.45),'Missing impact audio or overlapping takes')
+   }
+   console.log('Head-on knock and sliding scrape passed')
+  }
   assert.deepEqual(errors,[])
   console.log(policy,'Mix, opening, mute, reload and re-enable passed')
  }finally{await browser.close()}
