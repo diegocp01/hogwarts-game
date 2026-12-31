@@ -4,14 +4,14 @@ import {Vector3 as V,Quaternion} from '../vendor/three.module.js'
 // world transforms for Harry so even the spring and hover offsets are kept.
 function actor(id){return {id,p:new V(),yaw:0,pitch:0,bank:0,reach:0,tuck:0,sway:0}}
 export function snapshot(){
- return {clock:0,time:0,hero:{p:new V(),q:new Quaternion(),bank:0,pitch:0,speed:0,reach:0},
+ return {clock:0,time:0,hero:{p:new V(),q:new Quaternion(),bank:0,pitch:0,speed:0,reach:0,brace:0,sway:0},
   players:Array.from({length:13},(_,i)=>actor(i)),balls:[new V(),new V(),new V()],
   snitch:new V(),score:[0,0]}
 }
 export function record(out,match,clock,body,state,target){
  out.clock=clock;out.time=match.time
  out.hero.p.copy(body.position);out.hero.q.copy(body.quaternion)
- for(const k of ['bank','pitch','speed','reach'])out.hero[k]=state[k]||0
+ for(const k of ['bank','pitch','speed','reach','brace','sway'])out.hero[k]=state[k]||0
  for(const p of match.players){
   const b=out.players[p.id]
   b.p.copy(p.p);b.yaw=p.yaw;b.pitch=p.pitch;b.bank=p.bank;b.reach=p.reach;b.tuck=p.tuck;b.sway=p.sway
@@ -42,7 +42,7 @@ export function tape(){
   out.time=mix(a.time,b.time);out.clock=mix(a.clock,b.clock)
   out.hero.q.slerpQuaternions(a.hero.q,b.hero.q,u)
   out.hero.p.lerpVectors(a.hero.p,b.hero.p,u)
-  for(const k of ['bank','pitch','speed','reach'])out.hero[k]=mix(a.hero[k],b.hero[k])
+  for(const k of ['bank','pitch','speed','reach','brace','sway'])out.hero[k]=mix(a.hero[k],b.hero[k])
   for(let n=0;n<a.players.length;n++){
    const p=a.players[n],q=b.players[n],r=out.players[n]
    r.p.lerpVectors(p.p,q.p,u)

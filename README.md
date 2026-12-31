@@ -31,6 +31,14 @@ Audio starts automatically when allowed by the [browser](https://developer.chrom
 
 Let go to level out and coast. For a fast dive, pitch down while moving forward. The vertical controls let you hover up the centre of the stairwell. In solo practice, keep flying toward the winged ball to catch it. Track helps steer while you work the throttle. The timer starts when you fly and your best time stays in local browser storage.
 
+## Flying into obstacles
+
+Open the [head-on approach](http://127.0.0.1:4638/?impact=wall) or [glancing approach](http://127.0.0.1:4638/?impact=glance). Both start hovering outside the Great Hall. Hold **W** or **Fly** through contact. Release to coast, brake to back out, or turn away. **R** restores the normal opening.
+
+The [collision grid](src/solid.js) reports the point, outward normal and material under the broom or rider. The [impact solver](src/impact.js) applies restitution to closing speed and limits friction by the normal impulse. A hit away from the saddle also turns the broom. Harry braces, his robe bunches up, and the camera coasts forward within its usual clearance limits. The rider stays mounted. The surface coefficients are tuned estimates. The lake uses the existing minimum flight height and spray, with no underwater simulation.
+
+In Chrome, holding forward on those two runs gave a rebound from 86 km/h to 20 km/h backwards and a slide from 85 km/h to 64 km/h respectively. Both runs registered one impact and zero camera intersections on desktop and in touch emulation. The [regression tests](tools/impacts.mjs) include straight impacts at 24, 30, 60, 120 and 144 Hz, plus seam, corner, friction, lift and recovery checks.
+
 ## Quidditch
 
 [Open a house match](http://127.0.0.1:4638/?quidditch) or press **J** anywhere. Hold **W** or **Fly** to start. You play Gryffindor’s Seeker against Vesper in green. The golden ring marks the Snitch and turns into an arrow when it leaves the screen. Steering assist starts on. You control the throttle and can steer through a turn, boost with **B**, or press **T** to take full control. Use **C** to switch cameras. The original route from the lake still ends in solo practice.

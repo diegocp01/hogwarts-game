@@ -399,15 +399,18 @@ function makeRobe(mat){
  }
  const veil=mesh(mat,true),g=veil.geometry,attr=g.attributes.position
  const q=V(),waist=V(),anchored=V()
- function update(gust,torso,wind,bend,walk,step,twist,heavy,world,root,dt){
-  const lift=walk?.262:1.13+wind*1.244
-  const sink=walk?2.51:1.67-wind*1.239
+ function update(gust,torso,wind,bend,walk,step,twist,heavy,world,root,dt,brace,sway){
+  // The free hem continues forward after the saddle stops, gathering
+  // fabric above the broom before the slipstream pulls it straight.
+  const foldUp=.71*max(0,brace)
+  const lift=walk?.262:1.13+wind*1.244-.56*foldUp
+  const sink=walk?2.51:1.67-wind*1.239-.79*foldUp
   let k=0
   for(let j=0;j<=h;j++){
    const t=j/h,a=min(1,t/.3125),b=max(0,(t-.3125)/.6875)
    const phase=gust-8.4*b,shift=sin(phase+.69)
-   const width=.56-.102*a+b*(.34+.45*wind)+.108*sin(b*PI)
-   const drift=b*b*(bend*.92+.074*shift+.083*walk*sin(step))
+   const width=.56-.102*a+b*(.34+.45*wind+.48*foldUp)+.108*sin(b*PI)
+   const drift=b*b*(bend*.92+.074*shift+.083*walk*sin(step)-.51*sway)
    for(let i=0;i<=w;i++){
     const f=i/w*2-1,edge=f*f,d=abs(f)
     const ripple=.053*sin(f*14.17+a+shift*.42)+.024*cos(f*21.3-t*3.1)+.052*cos(f*7.71-a)
@@ -510,7 +513,7 @@ export function makeRider(lights,portrait){
   if(reach>L+M)pose[index+1].scale(tmp.set(1,(reach-L)/M,1))
  }
  let wind=-1,bankLag=0,stride=0,flutter=0
- function update(t,dt,{speed=0,bank=0,pitch=0,walk=false,heavy=false,glance=0,reach=0,eyeTarget}={},world){
+ function update(t,dt,{speed=0,bank=0,pitch=0,walk=false,heavy=false,glance=0,reach=0,eyeTarget,brace=0,sway=0}={},world){
   const pace=Math.abs(speed),gait=walk?min(1,pace/4):0
   const target=walk?.025:min(1,.18+pace/83)
   wind=wind<0?target:lerp(wind,target,1-exp(-dt*5.8))
@@ -521,18 +524,18 @@ export function makeRider(lights,portrait){
   const bob=walk?-.121-.106*gait*cos(stride)**2:heavy?.01*sin(t*2.2):0
   const turn=walk||heavy?0:glance
   const blink=(t+1.238)%4.076
-  mat.uniforms.blink.value=exp(-(((blink-.16)/.052)**2))
+  mat.uniforms.blink.value=max(exp(-(((blink-.16)/.052)**2)),min(1,1.3*(brace*brace+sway*sway)))
   mat.uniforms.lookBack.value=turn
   mat.uniforms.gaze.value=(eyeTarget??.0115*turn)-.002*bank+.0013*sin(1.84*t)
-  const lean=walk?-.056-gait*.071:heavy?-.233:-.347-.373*wind+.016*sin(t*2.45)+turn*.355*wind
-  const leanSide=walk?.043*gait*sin(stride):.175*bankLag
+  const lean=walk?-.056-gait*.071:(heavy?-.233:-.347-.373*wind+.016*sin(t*2.45)+turn*.355*wind)-.37*brace
+  const leanSide=walk?.043*gait*sin(stride):.175*bankLag+.2*sway
   origin.set(0,bob,0)
   rotate(13,0,0,0,origin)
   rotate(1,lean,walk?.109*gait*cos(stride):.043*bank,leanSide,origin)
   // The body twists above the hips as Harry checks over his shoulder.
   if(turn)pose[1].multiply(spine.makeRotationY(-.823*turn))
   origin.set(0,1.548,-.073).applyMatrix4(pose[1])
-  rotate(2,-.083-.058*wind-.29*pitch+.017*sin(t*3.36)+.095*turn,.59*bank+.073*sin(t*1.028)-2.136*turn,-.22*bankLag+.049*turn,origin)
+  rotate(2,-.083-.058*wind-.29*pitch+.017*sin(t*3.36)+.095*turn-.39*brace,.59*bank+.073*sin(t*1.028)-2.136*turn,-.22*bankLag+.049*turn+.28*sway,origin)
   for(let i=0;i<2;i++){
    const base=3+i*5,s=i*2-1
    origin.set(.524*s,1.368,.001).applyMatrix4(pose[1])
@@ -563,7 +566,7 @@ export function makeRider(lights,portrait){
    tmp.set(0,1.215*cos(ankle),1.215*sin(ankle)).add(end)
    rotate(14+i,ankle,-s*.075,0,tmp)
   }
-  tails.update(flutter,pose[1],wind,bankLag,Number(walk),stride,turn,heavy,world,root,dt)
+  tails.update(flutter,pose[1],wind,bankLag,Number(walk),stride,turn,heavy,world,root,dt,brace,sway)
  }
  update(0,0,{speed:85})
  function focus(out){

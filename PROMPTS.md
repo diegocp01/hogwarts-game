@@ -232,3 +232,7 @@ pr with all uncoomited local changes
 ```text
 Merged, now work on Game quality visually, like the pixels look a little blurred when I'm playing and the castle texture and resolution is not the same as Harry flying , harrys fly9ng red is worst thatn the catsle, they shoudl all be the same
 ```
+
+```text
+add some colission stuff, what happens if harry while flying hits soemthing, real physics
+```

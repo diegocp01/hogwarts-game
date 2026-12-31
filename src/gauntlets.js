@@ -76,6 +76,9 @@ export function gauntlets(scene,camera,lights){
   rig.quaternion.copy(camera.quaternion).multiply(q.setFromEuler(e.set(.018*sin(t*3)+.025*rush,-turn*.094,turn*.31,'YXZ')))
   rig.scale.set(.43*f*(.57+.43*width),.43*f,.5)
   offset.set(.014*sin(t*3.7),-.034*rush+.012*sin(t*4.7)+.005*rush*sin(31*t),0)
+  offset.x+=.089*s.sway
+  offset.y+=.058*s.brace
+  offset.z+=.16*s.brace
   pose[0].makeTranslation(offset.x,offset.y,offset.z)
   for(const side of [-1,1]){
    const right=side>0,z=right?-1.13:-1.49,k=right?reach:0

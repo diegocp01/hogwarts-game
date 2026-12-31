@@ -1,3 +1,34 @@
+// Short, unpitched transients. Mix a body knock with a separately driven
+// scrape so skimming a wall doesn't sound like hitting it squarely.
+function contactSounds(context) {
+  const rate = 24000;
+  const sounds = {};
+  for (const name of ['stone', 'wood', 'earth', 'water', 'scrape']) {
+    const buffer = context.createBuffer(1, rate * .45, rate);
+    const data = buffer.getChannelData(0);
+    const wood = name === 'wood', soft = name === 'earth';
+    let low = 0, mid = 0, grain = 0;
+    for (let i = 0; i < data.length; i++) {
+      const t = i / rate, noise = Math.random() * 2 - 1;
+      mid += .34 * (noise - mid);
+      low += .036 * (mid - low);
+      if (i % 97 === 0) grain = Math.random();
+      if (name === 'water') {
+        data[i] = (1.7 * low + (mid - low) * grain * .72) * Math.exp(-9 * t);
+      } else if (name === 'scrape') {
+        data[i] = (mid - low) * (.13 + .7 * grain) * Math.exp(-12 * t);
+      } else {
+        const thud = Math.sin(t * (wood ? 731 : 439) + 4 * (1 - Math.exp(-58 * t)));
+        const snap = wood ? Math.sin(1280 * t) + mid : noise;
+        data[i] = (.55 * thud + .68 * low) * Math.exp(-(soft ? 31 : 21) * t)
+          + (soft ? .12 : .42) * snap * Math.exp(-85 * t);
+      }
+    }
+    sounds[name] = buffer;
+  }
+  return sounds;
+}
+
 // Independent stereo loops. Only the wind changes playback speed.
 // AudioParam smoothing keeps the audio clock independent of RAF.
 export function createSound() {
@@ -7,6 +38,7 @@ export function createSound() {
   const active = () => enabled && started && context?.state === 'running';
   let capture, wings, caughtAt = -Infinity, goalAt = -Infinity;
   const tracks = {};
+  let knocks, lastImpact;
 
   async function load(name, ready) {
     try {
@@ -62,6 +94,7 @@ export function createSound() {
       }
       master = context.createGain();
       master.connect(context.destination);
+      knocks = contactSounds(context);
       loop('wind', 2000);
       loop('score', 17000);
       loop('hall', 680);
@@ -114,9 +147,17 @@ export function createSound() {
 
   function update(dt, {
     speed = 0, hall = 0, pitch = 0, walk = false, catchSnitch = false, goal = false,
-    heavy = false, beat = false, wingGain = 1
+    heavy = false, beat = false, wingGain = 1, impact
   }) {
+    const strike = impact && impact !== lastImpact && impact.age <= dt;
+    lastImpact = impact;
     if (!started || !context || !enabled || !dt) return;
+    if (strike && active()) {
+      const { surface, strength, slip } = impact;
+      const rate = (heavy ? .88 : 1.1) - strength * .21;
+      play(knocks[surface], .73 * Math.sqrt(strength), rate);
+      if (slip > 5 && surface !== 'water') play(knocks.scrape, .43 * Math.min(1, slip / 58), rate);
+    }
     const v = walk ? 0 : Math.min(1, Math.abs(speed) / 125);
     const time = context.currentTime;
     if (goal) goalAt = time;

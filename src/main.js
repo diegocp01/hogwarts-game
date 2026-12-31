@@ -1,7 +1,7 @@
 import {exteriorLayer as exterior} from './shadows.js'
 import {movingStair} from './movingStair.js'
 import {chimney} from './chimney.js'
-import {hutApproach} from './path.js'
+import {hutApproach,impactRuns} from './path.js'
 import {hutPoint} from './hutSite.js'
 import {frameBudget,renderBudget} from './frameBudget.js'
 import {roomLighting} from './roomLighting.js'
@@ -28,6 +28,7 @@ import {heath} from './moor.js'
 import {roofMap} from './clearance.js'
 import {collision} from './solid.js'
 import {pilot} from './flight.js'
+import {impactEffects} from './impactEffects.js'
 import {makeRider} from './rider.js'
 import {loadPortrait} from './riderHead.js'
 import {controls} from './controls.js'
@@ -104,6 +105,7 @@ const pass=finishPass(renderer,camera,scene,lights,fire,true)
 const mount=makeHippogriff(u)
 solid.ground=roofs.height
 const rider=makeRider(u,portrait),flight=pilot(camera,rider,solid,mount),s=flight.state
+const debris=impactEffects(scene,u.night)
 rider.root.renderOrder=-3
 scene.add(rider.root,mount.root)
 const students=school(scene,u,solid)
@@ -137,6 +139,11 @@ const runBenchmark=params.has('benchmark')&&!inspect&&!params.has('room')&&!para
 if(!inspect&&params.has('quidditch'))game.begin()
 else if(!inspect&&params.get('room')==='hut')flight.guide(hutApproach)
 else if(!inspect&&params.has('room'))(await import('./roomViews.js')).startView(flight,params)
+else if(!inspect&&impactRuns.has(params.get('impact'))){
+ flight.guide(impactRuns.get(params.get('impact')))
+ flight.take()
+ s.speed=s.airspeed=0
+}
 function frame(dt){
  clock+=dt
  if(inspect)inspect(clock,dt)
@@ -149,6 +156,8 @@ function frame(dt){
  landing?.update(dt,aerial||game.frozen)
  camera.updateMatrixWorld()
  const match=game.update(clock,dt,camera,aerial||!!inspect)
+ const impact=aerial||game.frozen||inspect?null:s.impact
+ debris(impact)
  const p=camera.position,here=zone(s.p)
  indoor.update(p,dt,quality)
  smoke(camera)
@@ -183,7 +192,7 @@ function frame(dt){
  pass.draw(1,!inspect||quality>0,budgets[quality])
  ui?.update(clock,here,aerial,aerial?pin.copy(hutAnchor).project(camera):null)
  const [a,b]=hallAxes(p.x,p.z),hallMix=1-T.MathUtils.smoothstep(Math.hypot(Math.max(0,Math.abs(a-5)-72),Math.max(0,Math.abs(b)-13),Math.max(0,p.y-30,-p.y)),0,23)
- sound.update(dt,{speed:aerial?0:match.playback??s.speed,hall:hallMix,...match,walk:s.walk,heavy:s.heavy,beat:!aerial&&s.beat,wingGain:s.wingGain})
+ sound.update(dt,{speed:aerial?0:match.playback??s.airspeed,hall:hallMix,...match,walk:s.walk,heavy:s.heavy,beat:!aerial&&s.beat,wingGain:s.wingGain,impact})
 }
 const samples=[]
 let frozen=false

@@ -2,10 +2,19 @@
 // packed (part, face) references, not a second copy of the vertex stream.
 import {Vector3 as V,Triangle,Box3,Matrix4,Ray} from '../vendor/three.module.js'
 import {lakeLevel} from './survey.js'
+import {WOOD,TREE,GRASS,HILL,PATH} from './mesh.js'
 const {abs,min,max,floor,ceil,sqrt}=Math
 const key=(x,y,z)=>x+512*(z+512*y)
 const cell=v=>floor(v/8)
 const delta=new V(), centre=new V(), normal=new V(), q=new V(), tri=new Triangle()
+const up=new V(0,1,0),deepNormal=new V(),deepPoint=new V()
+function surface(part,code){
+ if(part.stride===3)return 'wood'
+ const material=part.buffer[part.index[code&8388607]*12+8]
+ if(material===WOOD||material===TREE)return 'wood'
+ if(material===HILL||material===GRASS||material===PATH)return 'earth'
+ return 'stone'
+}
 // The first 36 indices of either pine LOD are its six-sided trunk. Reuse
 // the tree's actual scale and lean. Needles and leaf cards stay flexible.
 function trunks(meshes){
@@ -64,8 +73,8 @@ export function collision(parts,meshes=[]){
   return part
  }
  // One query covers the head and seat. Camera queries stop at first contact.
- function check(p,r,lo,hi,stop=false){
-  let hit=false
+ function check(p,r,lo,hi,stop=false,contact){
+  let hit=false,depth=0,material
   const x0=cell(p.x-r),x1=cell(p.x+r),z0=cell(p.z-r),z1=cell(p.z+r),y0=cell(p.y+lo-r),y1=cell(p.y+hi+r)
   for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)for(let y=y0;y<=y1;y++){
    const bin=cells.get(key(x,y,z))
@@ -82,12 +91,26 @@ export function collision(parts,meshes=[]){
      if(stop)return part.name
      if(dist<1e-12)continue
      hit=true
-     if(lo===-1.76&&h===lo&&normal.y>.12){
+     if(contact){
+      // Resolve the deepest overlap first. A sphere spanning a diagonal
+      // seam must hit the flat face, not bounce off its neighbour's edge.
+      const distance=sqrt(dist)
+      if(r-distance>depth){
+       depth=r-distance
+       deepNormal.copy(normal).multiplyScalar(1/distance)
+       deepPoint.copy(q)
+       material=surface(part,bin[j])
+      }
+     }else if(lo===-1.76&&h===lo&&normal.y>.12){
       // For the foot sphere a stair edge lifts rather than pushes back.
       p.y+=sqrt(max(0,(r+.001)**2-normal.x**2-normal.z**2))-normal.y
      }else p.addScaledVector(normal,(r+.001)/sqrt(dist)-1)
     }
    }
+  }
+  if(depth>0){
+   contact(deepNormal,deepPoint,material)
+   p.addScaledVector(deepNormal,depth+.001)
   }
   return hit
  }
@@ -150,17 +173,18 @@ export function collision(parts,meshes=[]){
   return hit
  }
  const before=new V(),test=new V(),orb=new V()
- function hullContact(p,shape,stop=true){
+ function hullContact(p,shape,stop=true,contact){
   let hit=false
   for(const {offset,r} of shape){
    orb.copy(p).add(offset)
    if(orb.y<lakeLevel+r){
     if(stop)return true
     hit=true
+    contact?.(up,q.set(orb.x,lakeLevel,orb.z),'water')
     p.y+=lakeLevel+r-orb.y+.001
     orb.y=lakeLevel+r+.001
    }
-   if(check(orb,r,0,0,stop)){
+   if(check(orb,r,0,0,stop,contact)){
     if(stop)return true
     hit=true
     p.copy(orb).sub(offset)
@@ -168,9 +192,9 @@ export function collision(parts,meshes=[]){
   }
   return hit
  }
- function move(p,d,walking=false,heavy=false,shape=null){
+ function move(p,d,walking=false,heavy=false,shape=null,contact){
   const r=heavy?2.18:walking?.93:1.28,lo=heavy?-3.08:walking?-1.76:-1.1,hi=lo+(heavy?4.41:walking?3.31:2.21)
-  const n=max(1,ceil(d.length()/.55))
+  const n=max(1,ceil(d.length()/(contact?.45:.55)))
   delta.copy(d).multiplyScalar(1/n)
   let hit=false
   for(let i=0;i<n;i++){
@@ -180,11 +204,17 @@ export function collision(parts,meshes=[]){
     p.x+=delta.x;p.z+=delta.z
     if(check(p,r,lo+.69,hi+.69))hit=true
     p.y+=delta.y
-   }else p.add(delta)
+   }else{
+    p.add(delta)
+    if(contact&&p.y<lakeLevel+(heavy?5.4:2.8)){
+     contact(up,q.set(p.x,lakeLevel,p.z),'water')
+     hit=true
+    }
+   }
    p.x=max(-610,min(2100,p.x));p.y=max(lakeLevel+(heavy?5.4:2.8),min(800,p.y));p.z=max(-650,min(1850,p.z))
    for(let j=0;j<4;j++){
-    const body=check(p,r,lo,hi)
-    const extremity=shape&&hullContact(p,shape,false)
+    const body=check(p,r,lo,hi,false,contact)
+    const extremity=shape&&hullContact(p,shape,false,contact)
     if(!body&&!extremity)break
     hit=true
     if(j===3||p.distanceToSquared(before)>1.45){p.copy(before);break}

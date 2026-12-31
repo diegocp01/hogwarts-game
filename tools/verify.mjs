@@ -178,9 +178,27 @@ for(const name of Object.keys(portrait.attributes)){
 }
 console.log('Compact flight mesh attributes and lenses passed')
 
+// Use the same two approaches as the playable links.
+import {nave,impactRuns} from '../src/path.js'
+for(const [approach,path] of impactRuns){
+ pilotTest.guide(path);pilotTest.take();s.speed=0
+ s.keys.add('KeyW')
+ for(let i=0;i<120&&!s.impact;i++)pilotTest.update(1/60,i/60,false)
+ assert.equal(s.impact?.surface,'stone')
+ const contact=s.p.clone()
+ if(approach==='wall'){
+  assert.ok(s.speed<0&&s.impact.slip<.01)
+  simulate(['KeyW'],.15)
+  assert.ok(s.p.clone().sub(contact).dot(s.impact.normal)>1&&s.brace>.5)
+ }else{
+  assert.ok(s.speed>32&&s.airspeed>s.speed&&s.impact.slip>s.impact.closing)
+  simulate(['KeyW'],.15)
+  assert.ok(s.p.distanceTo(contact)>6&&Math.abs(s.sway)>.2)
+ }
+}
+console.log('Great Hall exterior rebound and sliding approaches passed')
 // Sweep a wide chase camera against both side walls and the trusses, then
-// let the player fly clear. Measure the camera, independently of the rider.
-import {nave} from '../src/path.js'
+// let the player fly clear. Measure the camera independently of the rider.
 camera.aspect=2.17
 for(const dir of [1,-1]){
  pilotTest.guide([nave(21,12),nave(21,12,dir*12)])
