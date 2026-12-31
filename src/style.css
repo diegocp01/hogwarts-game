@@ -151,3 +151,8 @@ aside button+button{border-left:1px solid #f9d49138}
  #hud.fixture header{display:none}
  #hud.fixture aside{right:max(14px,env(safe-area-inset-right));top:74px;bottom:auto}
 }
+
+#hutPin{pointer-events:auto;position:absolute;transform:translate(-15px,calc(-100% - 24px));padding:8px 14px 8px 12px;border-radius:5px;border:1px solid #dbb775be;color:var(--gold);background:#101721ea;box-shadow:0 3px 14px #0007;font:600 14px Cinzel;white-space:nowrap}
+#hutPin::before,#hutPin::after{position:absolute;content:"";background:var(--gold);top:100%;left:14px;width:1px;height:23px}
+#hutPin::after{top:calc(100% + 20px);transform:translateX(-50%) rotate(45deg);width:8px;height:8px;border:1px solid #382515;box-shadow:0 0 8px #ffd992}
+#hutPin:hover,#hutPin:focus-visible{color:white;border-color:var(--gold);background:#3e3026}

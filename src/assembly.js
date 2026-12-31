@@ -1,3 +1,4 @@
+import {hut} from './hut.js'
 import {stadium} from './pitch.js'
 import {eastRooms} from './eastRooms.js'
 import {westRooms} from './westRooms.js'
@@ -27,4 +28,5 @@ export function assemble(){
  eastRooms()
  westRooms()
  stadium()
+ hut()
 }

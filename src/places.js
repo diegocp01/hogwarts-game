@@ -1,5 +1,6 @@
+import {site,inHut,hutName} from './hutSite.js'
 import {hallAxes} from './survey.js'
-import {eyrie,traverse,pitchAxes,finalApproach,entry,common,library,classroom,study,throughHall} from './path.js'
+import {hutRoute,eyrie,traverse,pitchAxes,finalApproach,entry,common,library,classroom,study,throughHall} from './path.js'
 
 export const routes=[
  ['First Flight','Lake · Hall · Pitch',traverse],
@@ -9,11 +10,14 @@ export const routes=[
  ['Gryffindor','Upper west gallery',common],
  ['Defence classroom','North passage',classroom],
  ['Dumbledore’s office','Above the portraits',study],
+ [hutName,'Beyond the standing stones',hutRoute],
  ['Quidditch','Chase the Golden Snitch',finalApproach],
  ['Hippogriff','Soar over the clock tower',eyrie]
 ]
 const {abs,hypot}=Math
-export function interior({x,y,z}){
+export function interior(p){
+ const {x,y,z}=p
+ if(x<28&&inHut(p))return hutName
  const [u,v]=hallAxes(x,z)
  if(u<79&&u> -69&&abs(v)<18&&y>3&&y<100)return 'Great Hall'
  if(abs(u-69.85)<6&&v< -17&&v> -58&&y>=3&&y<18.5)return 'Entrance Gallery'
@@ -35,6 +39,7 @@ export function zone(p){
  if(x>=79&&x<247&&abs(z)<58&&p.y<65)return 'Entrance Court'
  if(x>=247&&x<609&&abs(z)<34)return 'Viaduct'
  if(hypot(p.x-1254,p.z-816)<78&&p.y< -55)return 'Boathouse'
+ if(p.y<site.y+67&&hypot(p.x-site.x,p.z-site.z)<56)return hutName
  if(p.y< -35||p.z>955||p.x>1310&&p.z>520)return 'Black Lake'
  const [along,cross]=pitchAxes(p.x,p.z)
  if(hypot(along/265,cross/134)<1.05)return 'Quidditch Pitch'

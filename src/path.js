@@ -1,3 +1,4 @@
+import {hutPoint} from './hutSite.js'
 import {Vector3 as V, CatmullRomCurve3} from '../vendor/three.module.js'
 import {locate} from './survey.js'
 export function nave(u,h,v=0,s=30){
@@ -64,4 +65,15 @@ export const eyrie=[
  [221,138,1110,56],[384,134,968,73],[484,114,791,68],[435,81,665,64],
  [316,137,514,59],[403,171,318,71],[620,205,189,76],
  [862,251,110,68],[1114,238,261,62],[1218,191,553,57],[1152,147,899,27]
+]
+
+// Clear the bridge ridge and standing stones, then level out over the
+// pumpkin patch. The last stretch lines up with the open front door.
+export const hutApproach=[
+ [...hutPoint(-6,24,79),22],[...hutPoint(-2.4,12,63),16],
+ [...hutPoint(0,5.5,50),10],[...hutPoint(0,5.32,40),4]
+]
+export const hutRoute=[
+ [432,51,662,48],[317,34,661,76],[176,25,661,66],[85,24,663,39],
+ [57,19,676,29],...hutApproach
 ]

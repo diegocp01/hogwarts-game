@@ -335,6 +335,10 @@ ${panes}
   color=vec3(.924,.618,.134)*(.77+.23*patina);
   emission=(.34+.47*reflection.y+.66*pow(abs(reflection.y),6.))*color;
   spec=.936;gain=1.;
+ }else if(id==43){
+  float rind=noise(pos.xz*9.+pos.y*4.);
+  color=vec3(.96,.245,.026)*(.75+.36*rind+.15*patina)*occ;
+  spec=.124;
  }else if(id==42){
   color=vec3(.94,.896,.709)*(.85+.27*patina);gain=1.;
  }else if(id==37){

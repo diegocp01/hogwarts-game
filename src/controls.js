@@ -1,3 +1,4 @@
+import {hutRoute} from './path.js'
 import {lite} from './quality.js'
 import {routes} from './places.js'
 const $=s=>document.querySelector(s)
@@ -33,6 +34,8 @@ export function controls(flight,sound,light,overview,game){
   $('#hint').innerHTML=currentHint=intro
   flight.guide(route)
  }
+ const pin=$('#hutPin')
+ pin.onclick=()=>{interact();restart(hutRoute)}
  function guide(){
   reset()
   sheet.innerHTML='<small>Hogwarts</small><h2>Flight guide</h2><p>Ride along from the lake, court or pitch. Touch the scene or press any key to take over.</p><div class="routes"><button id="playmatch">House match<span>7 v 7  ·  Play as Seeker</span></button>'+routes.map(([name,desc],i)=>'<button data-route="'+i+'">'+name+'<span>'+desc+'</span></button>').join('')+'<button id="overview">Aerial view<span>See the entire castle</span></button></div>'
@@ -101,7 +104,12 @@ export function controls(flight,sound,light,overview,game){
  }
  const speed=$('#speed span'),loc=$('#location'),msg=$('#hint'),mode=$('#mode')
  function show(el,str){if(el.textContent!==str)el.textContent=str}
- function update(t,zone,aerial){
+ function update(t,zone,aerial,point){
+  pin.hidden=!aerial
+  if(aerial){
+   pin.style.left=((1+point.x)*50)+'%'
+   pin.style.top=((1-point.y)*50)+'%'
+  }
   const {speed:v,auto,walk,heavy}=flight.state
   hud.classList.toggle('aerial',aerial)
   hud.classList.toggle('walking',walk)
