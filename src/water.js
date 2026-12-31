@@ -151,7 +151,7 @@ export function createLake(scene,renderer,lights,level,shared){
  const lastProjection=new T.Matrix4(),lastSun=new T.Vector3(),lastPassage=new T.Vector3()
  let skipped=2,lastFov=0,lastLight=-1,lastRatio=0,lastTarget=null,lastLayer=-1
  function setTime(seconds){uniforms.lakeTime.value=seconds}
- function prepare(camera,moving,distant=false){
+ function prepare(camera,moving,distant=false,quality=0){
   uniforms.distant.value=distant
   const view=camera.getWorldDirection(vec)
   if(view.y>Math.sin(camera.fov*Math.PI/360)+.03||camera.position.y<level){surface.visible=false;return}
@@ -159,7 +159,7 @@ export function createLake(scene,renderer,lights,level,shared){
   if(distant)return
   const rt=moving?orbitRT:idleRT
   const ratio=camera.aspect
-  const max=Math.min(moving?(lite?512:690):1720,Math.max(innerWidth,innerHeight)*1.12)
+  const max=Math.min(moving?(lite?512:690)*[1,.81,.65][quality]:1720,Math.max(innerWidth,innerHeight)*1.12)
   const width=Math.max(2,Math.round(Math.min(1,ratio)*max)),height=Math.max(2,Math.round(Math.min(1,1/ratio)*max))
   // Wave time affects only the final shading. Keep the high-resolution
   // mirror until the eye, projection, scene state or light actually changes.
@@ -167,7 +167,7 @@ export function createLake(scene,renderer,lights,level,shared){
   if(lastTarget===rt&&width===rt.width&&height===rt.height&&lastLight===light&&
      lastSun.equals(uniforms.sun.value)&&lastLayer===camera.layers.mask&&lastPassage.equals(uniforms.passage.value)){
    if(!moving&&lastProjection.equals(camera.projectionMatrix)&&lastDirection.angleTo(camera.quaternion)<1e-6&&lastEye.distanceToSquared(camera.position)<1e-10)return
-   if(moving&&skipped<2&&ratio===lastRatio&&Math.abs(lastFov-camera.fov)<2.6&&
+   if(moving&&skipped<2+quality&&ratio===lastRatio&&Math.abs(lastFov-camera.fov)<2.6&&
       lastDirection.angleTo(camera.quaternion)<.066&&lastEye.distanceTo(camera.position)<(camera.position.y-level+210)*.094){
     skipped++;return
    }

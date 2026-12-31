@@ -1,3 +1,5 @@
+import {frameBudget} from './frameBudget.js'
+import {roomLighting} from './roomLighting.js'
 import {hallUV} from './hallUV.js'
 import {lite} from './quality.js'
 import {gauntlets} from './gauntlets.js'
@@ -89,17 +91,8 @@ const signs=boards(scene),glow=candles(scene,u),shade=shadows(scene,solid)
 // Use a short rolling sample, excluding startup and long pauses. Step back
 // only on sustained slow frames. Restore detail after a longer stable spell.
 const budgets=lite?[540000,390000,275000]:[1060000,740000,490000]
-let quality=0,sampleTime=0,frames=0,stable=0
-function tune(dt){
- if(clock<1||dt>.12)return
- sampleTime+=dt;frames++
- if(sampleTime<1.6)return
- const fps=frames/sampleTime
- stable=fps>56?stable+1:0
- if(fps<39)quality=Math.min(2,quality+1)
- if(stable>=8){quality=Math.max(0,quality-1);stable=0}
- frames=sampleTime=0
-}
+let quality=0
+const tune=frameBudget()
 let day=0,aerial=false,clock=0,previous=0
 function light(){
  day=(day+1)%3
@@ -114,8 +107,11 @@ const inspect=new URLSearchParams(location.search).has('portrait')
  ?(await import('./portrait.js')).inspectRider(canvas,camera,rider,flight):null
 if(!inspect)sound.prepare()
 Object.assign(u,await windows)
+const indoor=roomLighting(scene,lights)
 const ui=inspect?null:controls(flight,sound,light,yes=>aerial=yes,game)
-if(!inspect&&new URLSearchParams(location.search).has('quidditch'))game.begin()
+const params=new URLSearchParams(location.search)
+if(!inspect&&params.has('quidditch'))game.begin()
+else if(!inspect&&params.has('room'))(await import('./roomViews.js')).startView(flight,params)
 function frame(dt){
  clock+=dt
  if(inspect)inspect(clock,dt)
@@ -128,6 +124,7 @@ function frame(dt){
  camera.updateMatrixWorld()
  const match=game.update(clock,dt,camera,aerial||!!inspect)
  const p=camera.position,here=zone(s.p)
+ indoor.update(p,dt,quality)
  const enclosed=!!interior(p)&&!['Great Hall','Entrance Gallery'].includes(zone(p))
  for(const m of inside)m.visible=Math.hypot(p.x-831,p.z-834)<230&&p.y<130
  for(const m of chambers)m.visible=m.geometry.boundingSphere.distanceToPoint(p)<154
@@ -136,7 +133,7 @@ function frame(dt){
  glow.visible=inside[0].visible
  shade(s,students.people,clock)
  camera.updateMatrixWorld()
- students.update(clock,dt,camera,s)
+ students.update(clock,dt,camera,s,quality)
  fans(clock,camera)
  forest.detail(camera,true)
  camera.updateMatrixWorld()
@@ -148,7 +145,7 @@ function frame(dt){
  if(enclosed)water.surface.visible=false
  else{
   rider.reflect(true)
-  try{water.prepare(camera,true,!!interior(p)||match.pitch===1&&p.y<110)}finally{rider.reflect(false)}
+  try{water.prepare(camera,true,!!interior(p)||match.pitch===1&&p.y<110,quality)}finally{rider.reflect(false)}
  }
  fire.prepare(true)
  u.under.value=water.surface.visible?lakeLevel-.05:-9999
@@ -162,7 +159,7 @@ let frozen=false
 function loop(now){
  const dt=previous?Math.min(.06,(now-previous)*.001):1/60
  if(!frozen&&!document.hidden&&!ui?.paused&&dt>0){
-  tune((now-previous)*.001)
+  if(previous&&clock>.5)quality=tune((now-previous)*.001)
   frame(dt)
   const {calls,triangles}=renderer.info.render
   samples.push([Math.round(now),calls,triangles,s.clock,+s.speed.toFixed(1)])
@@ -195,6 +192,6 @@ function warmup(){
 warmup()
 frame(.001)
 document.querySelector('#loading').remove()
-window.flight={rider,mount,game,students,scene,camera,renderer,flight,solid,samples,total,forest,shrubs,pass,zone,frame,freeze(value=true){frozen=value},overview(value=true){aerial=value},get clock(){return clock}}
+window.flight={lighting:indoor.entries,get quality(){return quality},rider,mount,game,students,scene,camera,renderer,flight,solid,samples,total,forest,shrubs,pass,zone,frame,freeze(value=true){frozen=value},overview(value=true){aerial=value},get clock(){return clock}}
 console.log('Ready',total,performance.now())
 requestAnimationFrame(loop)

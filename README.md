@@ -4,6 +4,8 @@
 
 Fly from the lake, cross the viaduct, skim the four long tables and slip through the open arch above the high table. The opening flight takes about 48 seconds and finishes over the Quidditch pitch. Touch the scene or press a key at any point to take over.
 
+[Compare the five new room lightmaps against 10a70cc](review/rooms.html) or jump to the [lighting notes and measurements](#interior-lighting).
+
 ## Play locally
 
 Run `npm start` with Node 18 or later and open [127.0.0.1:4638](http://127.0.0.1:4638/). Use a WebGL 2 browser with hardware acceleration. The server listens on this computer only. All modules, images, fonts and sound are included. No install or build step is needed.
@@ -66,17 +68,78 @@ Run `npm run build` to create `dist/`. Upload its contents to a static host supp
 
 Phones default to [Lite](http://127.0.0.1:4640/?quality=lite). Switch graphics in the controls dialog or use [Full](http://127.0.0.1:4640/?quality=full). Changing modes restarts the flight. Lite reduces render resolution, mirror size, shadow atlas size and texture detail. The two texture sets come from the same source images. Regular play downloads only one set.
 
-## Great Hall lighting
+## Interior lighting
+
+[Compare all five rooms](http://127.0.0.1:4638/review/rooms.html) with the development server running, or open [the saved report](review/rooms.html) directly. Pick **Isolate GPU bake** to hold the new real-time effects constant and inspect just the lightmaps. Choose **Fly here** to take control at the selected viewpoint. The regular opening still starts over the lake.
+
+| Start inside | What to look for |
+| --- | --- |
+| [Defence classroom](http://127.0.0.1:4640/?room=classroom&detail) | Window light across the desks and the step up to the board |
+| [Grand Staircase](http://127.0.0.1:4640/?room=stairs) | Cool stone in the window light, warm landings and shadows between flights |
+| [Gryffindor common room](http://127.0.0.1:4640/?room=common&detail) | Light falling off behind the seats and moving flames behind the grate |
+| [Library](http://127.0.0.1:4640/?room=library&detail) | Pools of light under the arches and on the reading desks |
+| [Dumbledore’s office](http://127.0.0.1:4640/?room=office&detail) | A smaller change around the desktop, instruments and recessed shelves |
+
+The [GLB exporter](tools/export-rooms.mjs) preserves the existing geometry, separates light receivers from other shadow casters and adds a second UV set. The [Cycles script](tools/bake-rooms.py) baked the five rooms at 4096² and 256 samples with four diffuse bounces and 210 lights. The window positions follow the game geometry. Lamp power, bounce colours, daylight angles and exposure are estimates. The shadows on static objects stay fixed. People, time of day, metal highlights, [sunbeams](src/sunbeams.js), [dust and candle glow](src/roomAir.js) and [fire](src/fire.js) still run live. Corridors retain their original lighting.
+
+One Voyager session used Blender 5.2.4 with OptiX on one RTX PRO 6000 Blackwell 96 GB at 345 credits/hour. [Per-room results](art/room-bakes.json) cover the five bakes. Including transfer and release, wall time was 120.8 seconds. Voyager billed 111.07 seconds and metered 10.643912 credits. The receipt charged **11 credits**. The GPU was released and zero active leases were verified. The earlier Great Hall bake cost 2 credits separately.
+
+[Streaming](src/roomLighting.js) uses distance from the camera to each room’s bounds. It requests a map within 32 game units, or 52 for the Great Hall. Live lighting remains visible during download or on failure. The result fades in over 0.42 seconds. After ten seconds well outside the threshold the game closes the bitmap and frees its GPU texture, keeping the compact UVs for the next visit. Desktop uses 2048² maps for four rooms and 2304² for the staircase. Lite uses 1024² and 1536². The existing Hall keeps its own maps. Each trip only fetches nearby lighting.
+
+[Adaptive quality](src/frameBudget.js) measures actual browser frame intervals before physics clamping. It ignores startup, hidden tabs and long interruptions. A one-second average below 45 FPS reduces the pixel budget, mirror resolution and frequency, and the distance for student detail. The lowest of three levels also drops room particles. Each ten seconds above 55 FPS restores one level. A slow CPU can still miss the frame target.
+
+### Comparison with 10a70cc
+
+[Matched captures, complete timings, draw calls and match results](review/rooms.html) were recorded in hardware-accelerated Chrome 159 on an Apple M5 with ANGLE Metal. Loads used fresh contexts on localhost. Desktop ran at 1440 × 900. Phone used 390 × 844 with 2× density and touch emulation. This is a single run per scenario on a 60 Hz display. The slower CPU runs use Chrome DevTools throttling with the same GPU.
+
+| Run | Ready ms | Initial MB | Full run FPS | Worst frame ms |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop flight | 1807 → 1643 | 14.28 → 13.81 | 60 → 60 | 16.8 → 16.8 |
+| Desktop match | 1525 → 1487 | 14.28 → 13.81 | 60 → 60 | 16.8 → 16.8 |
+| Phone flight | 1365 → 1380 | 11.06 → 10.97 | 60 → 60 | 16.8 → 16.8 |
+| Phone match | 1360 → 1393 | 11.06 → 10.97 | 60 → 60 | 16.8 → 16.8 |
+| Desktop 4× CPU flight | 5366 → 5273 | 14.28 → 13.81 | 59.96 → 59.96 | 33.3 → 33.4 |
+| Desktop 4× CPU match | 5362 → 5246 | 14.28 → 13.81 | 60 → 60 | 16.8 → 16.8 |
+
+Initial MB counts encoded response bodies by the first animation callback after warm-up. Including estimated headers the new flight transferred **13.84 MB desktop** and **11.00 MB phone** at startup. A complete lake-to-pitch run including the streamed Hall map transferred 14.33 MB and 11.10 MB respectively. The opening ten seconds ran at 60 FPS throughout the comparisons. The Great Hall averaged 60 FPS at normal speed and 59.78 FPS at 4× CPU slowdown on both builds. Neither flight hit a wall. Phone startup took 15–33 ms longer in these samples despite the smaller payload.
+
+All five interiors settled at **60 FPS** in the 4× CPU test. Jumping directly into the staircase initially produced a 33.4 ms frame with a 3072² texture. Repacking the same source to 2304² brought the map from 1.42 to 0.93 MB. The worst entry frame in the repeat was 16.8 ms across all five rooms. The largest direct room link transferred 14.84 MB on desktop. Tests blocked each texture long enough to observe live rendering, then verified fade-in and movement. The library test also checked disposal and reuse. A broken office UV file left live lighting intact.
+
+Under a separate 24× CPU stress test the lowest one-second sample went from 38 to 39.3 FPS. The new build stepped from 1302 × 813 to 1088 × 680 and 885 × 553. Once the slowdown ended it recovered full detail and 60 FPS. This test validates the response to sustained slow frames. It cannot predict performance on a particular laptop or a physical phone.
+
+Full zoom-out used **112–219 draw calls** in both builds over 240 frames, at 59.75 → 60.01 FPS. Keyboard and touch tests each lost 10–160 after a brief start and won 160–20 on the first retry holding forward with tracking. Replay and exit passed. The same inputs on an unobstructed course produced identical yaw, bank, speed and field of view. Test coverage includes all nine guided routes and both match outcomes. New-player learning time remains unmeasured.
+
+### Reproduce the lighting checks
+
+Playing and hosting need only the included files. To prepare fresh inputs for Blender, use `node tools/export-rooms.mjs bake/rooms`, put `tools/bake-rooms.py` next to the GLBs and run `blender -b --factory-startup --python-exit-code 1 -P bake/rooms/bake-rooms.py -- --check` to validate without baking. A GPU run without `-- --check` writes to `bake/rooms/out/`. Use `node tools/pack-rooms.mjs bake/rooms/out` to encode the runtime maps. The script reduces samples for remaining rooms on runs exceeding 270 seconds.
+
+The following QA commands use Playwright and installed Chrome. Set `PLAYWRIGHT_MODULE` if needed. Run against the build served with `npm run preview`. To repeat the baseline, serve a local copy of commit `10a70cc` on another port and set `GAME_URL` accordingly. Only the new build supports the streaming test and isolated bake.
+
+```sh
+export GAME_URL=http://127.0.0.1:4640/
+npm test
+node tools/profile.mjs /tmp/flight
+CPU=4 ONLY=desktop node tools/profile.mjs /tmp/flight-slow
+node tools/profile-rooms.mjs /tmp/flight
+node tools/stress.mjs /tmp/flight
+node tools/check-stream.mjs
+node tools/play.mjs /tmp/flight
+node tools/room-shots.mjs /tmp/rooms
+MOBILE=1 node tools/room-shots.mjs /tmp/rooms-phone
+NO_IRRADIANCE=1 node tools/room-shots.mjs /tmp/rooms-live
+```
+
+## Earlier Great Hall lighting pass
 
 [Compare the lighting in Chrome](http://127.0.0.1:4638/review/index.html) with the development server running. The [offline comparison](review/index.html) includes a bake-only slider and matched views of the original and improved builds. To fly without the lightmap, use [bake=off](http://127.0.0.1:4640/?bake=off).
 
 - [Export](tools/export-hall.mjs) uses the game geometry after the doors have been cut. [Shared UV charts](src/hallUV.js) cover the floor, inner walls, tables and benches. The GLB contains 725 receiver triangles with two UV sets and 536,652 triangles casting shadows. The remaining surfaces retain their existing lighting.
 - [Blender script](tools/bake-hall.py) uses Cycles on a GPU with 64 samples, three diffuse bounces and a 2048² atlas. Window and sconce intensities and diffuse material colours are estimates. The scene keeps live flames, people, specular reflections and time of day. Static contact shadows stay in place as people move.
-- One approved Voyager render-lite job used an NVIDIA L4 with OptiX and Blender 5.2.4. At 92 credits per hour, 41.37 billed seconds cost 1.057 metered credits. The receipt charged **2 credits**. Lease through release took 51.6 seconds. The machine was released and zero active leases were verified. Only the Great Hall was baked.
+- One approved Voyager render-lite job used an NVIDIA L4 with OptiX and Blender 5.2.4. At 92 credits per hour, 41.37 billed seconds cost 1.057 metered credits. The receipt charged **2 credits**. Lease through release took 51.6 seconds. The machine was released and zero active leases were verified. That session covered only the Great Hall.
 
 The runtime maps are included. Rebuild the GLB locally with `node tools/export-hall.mjs bake/hall.glb` after creating `bake/`. Put the script next to the GLB and use Blender's `-b --factory-startup --python-exit-code 1 -P bake-hall.py -- --check` for validation without a render. The script writes the GPU result to `out/great-hall.png` when run without the check flag. `node tools/pack-maps.mjs path/to/great-hall.png` transcodes the source maps and bake using Chrome. `node tools/pack-flight.mjs` repacks the existing head. Building for hosting requires neither Blender nor a cloud lease.
 
-## Measurements
+## Earlier measurements from ea7d41b to 10a70cc
 
 [Open the screenshots and all frame statistics](review/index.html). Baseline **ea7d41b** and the static build ran in hardware-accelerated Chrome 159 on the same Apple M5 Mac using WebGL 2 through ANGLE Metal. Each cold start used a fresh browser context on localhost. Time runs from navigation to the first animation callback after scene warm-up. The phone tests used a 390 × 844 viewport with touch at 2×. The desktop used 1440 × 900 at 1×. FPS comes from browser frame intervals on a 60 Hz display.
 
@@ -93,7 +156,7 @@ The runtime maps are included. Rebuild the GLB locally with `node tools/export-h
 | Great Hall | 5,273,852 → 4,446,029 | 4,467,351 → 3,720,008 | 93 → 93 | 68 → 68 |
 | Full match | 6,113,798 → 3,178,199 | 5,946,244 → 3,028,927 | 211 → 115 | 185 → 106 |
 
-The Hall is part of the same 48.23-second flight with no second download. The rider finished with zero contacts on both runs. The full zoom-out view used **112–219 draws** across 240 frames after a 30-frame settle. The new build recorded 56.02 FPS in one aerial sample. A separate repeat on the original and new builds recorded 60.01 FPS on each, with a maximum rounded interval of 17 ms. A fresh lake reflection accounts for the upper end of the draw counts. The regular lake flight keeps that reflection. Distant water seen from the pitch and Hall uses reflected sky.
+In that earlier build the Hall was included in the initial download for the 48.23-second flight. The rider finished with zero contacts on both runs. The full zoom-out view used **112–219 draws** across 240 frames after a 30-frame settle. The new build recorded 56.02 FPS in one aerial sample. A separate repeat on the original and new builds recorded 60.01 FPS on each, with a maximum rounded interval of 17 ms. A fresh lake reflection accounts for the upper end of the draw counts. The regular lake flight keeps that reflection. Distant water seen from the pitch and Hall uses reflected sky.
 
 The three largest issues were sending the full head and desktop textures to phones, drawing the landscape twice from the pitch, and letting frame timing change match physics. With W or Fly held and tracking on, both baseline matches lost 10–160. Both new matches won 160–10 after 18.38 seconds. The two Seekers still use the same catch distance. A 120 Hz accumulator now samples the rider position at each physics step. Input tests do not measure new-player learning time. A physical phone and a group of new players remain untested.
 

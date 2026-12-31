@@ -24,7 +24,11 @@ for(const mode of ['desktop','phone']){
    const {nave}=await import('./src/path.js')
    flight.flight.guide([nave(46,7,0,.2),nave(-33,6,0,.2)])
    flight.flight.state.first=true
-   for(let i=0;i<24;i++)flight.frame(.05)
+   flight.frame(.05)
+  })
+  await page.waitForFunction(()=>!flight.lighting||['ready','skipped'].includes(flight.lighting.hall.status))
+  await page.evaluate(()=>{
+   for(let i=1;i<24;i++)flight.frame(.05)
  })
  await shoot('hall')
  await page.evaluate(async()=>{

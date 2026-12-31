@@ -138,3 +138,28 @@ GIVE ME: before and after screenshots and numbers, a build ready to host, my pro
 ```text
 Yes, run the one Great Hall bake
 ```
+
+## Interior lighting and performance
+
+```text
+The Great Hall looks good. Next:\
+\
+1\. Bake the other existing indoor rooms the same way on render-lite, in one session. 'Tell me the rooms, time and total credits first, and wait for my OK. 60 credits at most. Release the machine when done.' you approve this yourself\
+2\. Load each room's light texture only when the player gets close. Keep the first download under 15 MB on desktop and 12 MB on phone.\
+3\. Skip any room that doesn't clearly look better. Show me before and after for each one.\
+4\. Test with a slowed-down CPU in Chrome, to see how it runs on a weaker laptop. Lower the quality automatically if it drops under 45 FPS.\
+5\. Run every check again and compare it with commit 10a70cc.\
+blow that GPU to the max, you decide, your budget is 300 so use that blender for anything we need dog, make this game hyer relaitic, you choose the gpu to use
+```
+
+```text
+You don't have to use the L4 GPU, use whatever you think is better. You have 300, so go crazy. You distribute them however you think is better
+```
+
+```text
+make it worth it right! like we expect big chnages
+```
+
+```text
+make sure we use this gpus wisely and they bring indeed impo\rovemts
+```

@@ -55,6 +55,8 @@ void main(){
  float energy=0.,halo=0.,heart=0.;
  float distanceToEye=length(origin);
  int steps=(motion>.5||distanceToEye>105.)?8:distanceToEye>48.?15:26;
+ bool fireplace=abs(centre.x-628.3)<.2&&abs(centre.z-747.)<2.;
+ if(fireplace)steps=distanceToEye<25.?26:13;
  float delta=(end-begin)/float(steps);
  float start=begin+delta*(.28+.44*rand(gl_FragCoord.xy));
  for(int i=0;i<26;i++){
@@ -73,6 +75,10 @@ void main(){
   float flick=texture(flow,(2.19*f+wind*.87)/36.).a-.5;
   float r=length(p.xz+(wind.xy*.575+plume.xy*.216)*(.53+.54*y));
   float heat=.78-.397*y-r+.731*plume.z+.51*wind.z+.327*flick;
+  if(fireplace){
+   float tongues=texture(flow,(f*1.75+vec3(0.,t*1.8,0.))/36.).g;
+   heat+=.34*(tongues-.42)+.096*y;
+  }
   float fuel=smoothstep(-.087,.235,heat)*smoothstep(-.065,.096,y)*(1.-smoothstep(.65,.985,radial));
   energy+=fuel*delta*(1.13+.58*plume.z);
   heart+=delta*fuel*max(0.,heat+.13-.239*y);
@@ -96,9 +102,13 @@ export function flamePass(renderer,camera,lights){
   sceneDepth:{value:null},screen:{value:new T.Vector2()},clipZ:{value:new T.Vector2()}}
  const material=new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:fragment,
   transparent:true,premultipliedAlpha:true,side:T.BackSide,depthTest:false,depthWrite:false})
- const mesh=new T.InstancedMesh(new T.BoxGeometry(),material,braziers.length)
+ // The common-room grate has three adjacent seats of combustion. Reuse
+ // the volume pass so the iron bars occlude individual moving flames.
+ const hearth=[[628.28,70.16,745.67,1.12],[628.32,70.13,747,1.56],[628.25,70.12,748.34,1.21]]
+ const sources=[...braziers,...hearth]
+ const mesh=new T.InstancedMesh(new T.BoxGeometry(),material,sources.length)
  const matrix=new T.Matrix4(),view=new T.Matrix4(),frustum=new T.Frustum()
- const sites=braziers.map(([x,y,z,r],i)=>{
+ const sites=sources.map(([x,y,z,r],i)=>{
   matrix.makeScale(r,r,r).setPosition(x,y,z)
   mesh.setMatrixAt(i,matrix)
   return new T.Sphere(new T.Vector3(x,y+r,z),r*2.25)

@@ -165,3 +165,43 @@ for(const dir of [1,-1]){
  assert.ok(s.contacts>0)
 }
 console.log('Wide camera clearance on turn, wall impact and reverse passed')
+
+import {frameBudget} from '../src/frameBudget.js'
+import {rooms} from '../src/rooms.js'
+import {shots} from '../src/roomViews.js'
+const tune=frameBudget()
+function runBudget(fps,seconds){
+ let level
+ for(let i=0;i<fps*seconds;i++)level=tune(1/fps)
+ return level
+}
+assert.equal(runBudget(46,2),0)
+assert.equal(tune(3),0)
+assert.equal(runBudget(44,2),1)
+assert.equal(runBudget(30,3),2)
+assert.equal(runBudget(51,12),2)
+assert.equal(runBudget(60,11),1)
+assert.equal(runBudget(60,11),0)
+for(const room of rooms.filter(r=>!r.skip)){
+ for(const [local] of shots[room.key]){
+  const p=new V(...local).add(new V(...room.origin))
+  assert.equal(world.check(p,1.28,-1.1,1.11,true),false,'Obstructed starting position in '+room.title)
+  assert(interior(p))
+ }
+ const chart=gunzipSync(readFileSync(new URL('../assets/rooms/'+room.key+'.bin',import.meta.url)))
+ let offset=0
+ for(const prefix of room.parts){
+  const piece=parts.find(p=>p.name.startsWith(prefix))
+  const uv=new Uint16Array(chart.buffer,chart.byteOffset+offset,piece.buffer.length/6)
+  offset+=uv.byteLength
+  assert.ok(uv.some(x=>x>0))
+  for(let i=0;i<piece.index.length;i+=3){
+   const f=piece.index
+   const mapped=uv[2*f[i]]>0
+   assert.equal(uv[2*f[i+1]]>0,mapped)
+   assert.equal(uv[2*f[i+2]]>0,mapped)
+  }
+ }
+ assert.equal(offset,chart.byteLength)
+}
+console.log('45 FPS adaptation, recovery and streamed lightmap bindings passed')

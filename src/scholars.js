@@ -327,7 +327,7 @@ export function scholars(scene,uniforms,people){
   joint.copy(a).addScaledVector(axis,t).addScaledVector(side,sqrt(max(0,l*l-t*t)))
   segment(k,a,joint);segment(k+1,joint,b)
  }
- return function update(t,dt,camera){
+ return function update(t,dt,camera,quality){
   camera.updateMatrixWorld()
   volume.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
   for(const g of tiers)g.instanceCount=0
@@ -339,8 +339,8 @@ export function scholars(scene,uniforms,people){
    state.yaw+=ease*((p.turn||0)-state.yaw)
    bounds.center.set(p.x,p.y+(seated?.547:2.392),p.z)
    const dist=bounds.center.distanceToSquared(camera.position)
-   if(dist>245**2||!volume.intersectsSphere(bounds))continue
-   const g=tiers[dist<38**2?0:1],stamp=t+state.bias
+   if(dist>(245-quality*40)**2||!volume.intersectsSphere(bounds))continue
+   const g=tiers[dist<(38-quality*8)**2?0:1],stamp=t+state.bias
    const blink=clamp((.998-cos(stamp*1.288))/.016)
    g.attributes.actor.setXYZW(g.instanceCount++,i,state.style,eating?1:seated?2:0,blink)
    const sc=state.height,w=sc*state.width

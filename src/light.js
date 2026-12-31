@@ -1,3 +1,4 @@
+import {windowBeam} from './sunbeams.js'
 import {mapsPath,useBake} from './quality.js'
 import {craftGLSL,metalSurfaces,panes} from './craft.js'
 import {shadowGLSL,shadowAtlas} from './shadows.js'
@@ -132,7 +133,7 @@ export function pineMaterial(lights,needles){
 const vertexShader=/*glsl*/`
 uniform float flicker;
 attribute vec4 surface;
-#ifdef HALL_BAKED
+#ifdef BAKED
  attribute vec2 uv1;
  varying vec2 lightUV;
 #endif
@@ -140,7 +141,7 @@ varying vec4 attrib;
 varying vec3 pos,norm;
 varying vec2 tex;
 void main(){
- #ifdef HALL_BAKED
+ #ifdef BAKED
   lightUV=uv1;
  #endif
  attrib=surface;
@@ -156,8 +157,12 @@ void main(){
 `
 const fragmentShader=shared+/*glsl*/`
 uniform float flicker;
-#ifdef HALL_BAKED
- uniform sampler2D hallBake;
+#ifdef BAKED
+ uniform sampler2D roomBake;
+ uniform float bakeMix,exposure,roomId;
+ #ifdef ROOM_BAKED
+ ${windowBeam}
+ #endif
  varying vec2 lightUV;
 #endif
 uniform sampler2D torches,stone,stoneN,slate,slateN,timber,timberN,floorTex,floorTexN,rock,rockN,crag,cragN,turf;
@@ -311,7 +316,7 @@ ${panes}
   emission=mix(cloud,jewel,.29+.39*smoothstep(2.1,2.45,gain))*lead*(.64+rate*.54)*mix(1.,.34,night);
   color=vec3(.098,.125,.159);gain=1.;spec=.08;
  // No turf on the Hall meshes. Leave a texture unit for the bake on WebGL2.
- #ifndef HALL_BAKED
+ #ifndef BAKED
  }else if(id==39){
   float blades=lum(texture2D(turf,tex*.12).rgb);
   float strip=smoothstep(-.09,.09,sin(tex.x*.22));
@@ -362,6 +367,7 @@ ${panes}
   color=leather*(.75+.55*patina)*vec3(1.16,.85,.71);
   spec=.13;gain=1.;
  }else if(id==36){
+  if(liveFire&&pos.x>626.&&pos.x<630.&&abs(pos.z-747.)<2.7&&pos.y<75.&&distance(cameraPosition,pos)<250.)discard;
   color=vec3(.8,.22,.033);emission=vec3(1.,.48,.084)*(.92+.17*sin(flicker*9.+pos.z*4.));
  }else if(id==28){
   vec3 paint=texture2D(galleryArt,tex).rgb;
@@ -392,7 +398,7 @@ ${panes}
   spec=.491-.31*wear;
   emission=vec3(.24,.176,.061)*smoothstep(.29,.72,reflect(-V,N).y)*(1.-wear);
  #endif
- #ifndef HALL_BAKED
+ #ifndef BAKED
  }else if(id==15){
   vec2 sod=pos.xz*.124;
   float turfNoise=lum(texture2D(turf,sod).rgb);
@@ -515,12 +521,12 @@ ${panes}
  #ifdef HALL_BAKED
  // Decode Cycles diffuse lighting in linear space. Retain moving candle
  // highlights, sky changes and specular reflections on top of the bake.
- if(lightUV.x>0.){
-  vec3 data=texture2D(hallBake,lightUV).rgb;
+ if(lightUV.x>0.&&bakeMix>0.){
+  vec3 data=texture2D(roomBake,lightUV).rgb;
   vec3 radiance=.8*data/max(vec3(.01),1.-data);
   vec3 fill=min(radiance,vec3(.5));
   float access=smoothstep(.009,.18,lum(fill));
-  shade=shade*(.48+.42*access)+fill*mix(vec3(.92,.8,.65),vec3(.45,.4,.35),night);
+  shade=mix(shade,shade*(.48+.42*access)+fill*mix(vec3(.92,.8,.65),vec3(.45,.4,.35),night),bakeMix);
  }
  #endif
  vec3 c=color*shade+lit*direct*shine+facing*spec*ambient*.87+emission;
@@ -542,6 +548,47 @@ ${panes}
  if(id==21)c*=vec3(.88,1.,1.19);
  if(id==31||id==7)c+=vec3(.16,.094,.016)*(.6+N.y*.4);
  if(id==20)c=vec3(1.1,.814,.392);
+ #ifdef ROOM_BAKED
+ // Resolve soft visibility separately from the warm and cool components.
+ // The original shading stays live while the map streams and on small props.
+ if(bakeMix>0.){
+  vec3 adjusted=c;
+  if(lightUV.x>0.){
+   // A diagnostic build keeps all live effects for an isolated A/B capture.
+   #ifdef OMIT_ROOM_IRRADIANCE
+    float open=1.;
+   #else
+   vec3 encoded=texture2D(roomBake,lightUV).rgb;
+   vec3 irradiance=.8*encoded/max(vec3(.01),1.-encoded);
+   vec3 bounce=1.-exp(-irradiance*exposure);
+   float open=smoothstep(.002,.19,lum(bounce));
+   float warm=smoothstep(.02,.24,bounce.r-bounce.b);
+   vec3 window=mix(vec3(.86,.94,1.12),vec3(.32,.43,.7),night);
+   vec3 fill=bounce*mix(window,vec3(1.18,.92,.77),warm);
+   vec3 diffuse=color*(.10+.36*open)*skylight*tint*occ;
+   diffuse+=color*fill*1.18+color*glow*.36;
+   vec3 reflected=(.11+facing*.22)*spec*(.36+open)+emission;
+   adjusted=mix(c,diffuse+reflected,id==28?.52:.81);
+   #endif
+   float paneLight=lancet(pos,roomId,.0)*(1.-night)*open;
+   vec3 daylight=mix(vec3(1.,.98,.89),vec3(1.,.706,.41),dusk);
+   adjusted+=(color*1.15+spec*.24)*daylight*paneLight*(.29+.71*max(N.y,0.));
+  }else if(id==21){
+   adjusted*=vec3(1.24,1.18,1.12);
+  }else if(id==7||id==31){
+   vec3 R=reflect(-V,N);
+   float gleam=pow(sat(dot(R,normalize(vec3(.16,.73,.52)))),12.);
+   adjusted*=.84+.28*pow(1.-abs(dot(V,N)),2.);
+   adjusted+=vec3(.48,.264,.054)*gleam;
+  }else if(id==35){
+   float rib=pow(.5+.5*cos((pos.x+pos.z)*32.),3.);
+   float grain=noise(vec2((pos.x+pos.z)*113.,pos.y*95.));
+   adjusted*=.54+.43*grain+.22*rib;
+   adjusted+=vec3(.103,.053,.021)*rib*pow(1.-abs(dot(N,V)),1.7);
+  }
+  c=mix(c,adjusted,bakeMix);
+ }
+ #endif
  c=mix(c,vec3(.441,.325,.241)*mix(.94,.41,night),smoothstep(12.,166.,length(cameraPosition-pos))*.48);
  #endif
  if(id==13){
@@ -570,12 +617,9 @@ export async function lighting(scene,renderer){
  uniforms.passage={value:new T.Vector3()}
  const maps={cloudy:'kloppenheim_03_puresky',evening:'belfast_sunset_puresky',stone:'medieval_wall_02',slate:'roof_slates_03',timber:'medieval_wood',floorTex:'slate_floor',rock:'rock_face_03',crag:'aerial_rocks_04',turf:'rocky_terrain_02',galleryArt:'portrait_gallery',lunar:'lroc_color_2k'}
  for(let key of ['stone','slate','rock','crag','timber','floorTex'])maps[key+'N']=maps[key]+'_n'
- if(useBake)maps.hallBake='great-hall'
  await Promise.all(Object.entries(maps).map(async([key,name])=>{
   const v=await loader.loadAsync(globalThis.embeddedMedia?.[name+'.jpg']??(mapsPath+name+'.webp'))
-  if(key==='hallBake'){
-   v.flipY=false;v.generateMipmaps=false;v.minFilter=T.LinearFilter
-  }else{v.wrapS=v.wrapT=T.RepeatWrapping;v.anisotropy=4}
+  v.wrapS=v.wrapT=T.RepeatWrapping;v.anisotropy=4
   uniforms[key]={value:v}
  }))
  uniforms.galleryArt.value.anisotropy=6
@@ -583,7 +627,9 @@ export async function lighting(scene,renderer){
  const travelling=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,defines:{WINDOW_FIELD:1,LAND:1,FLYING:1},side:T.FrontSide})
  const stairs=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,defines:{STAIRCASE:1},side:T.DoubleSide})
  const material=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,defines:{WINDOW_FIELD:1},side:T.DoubleSide})
- const hall=useBake?new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,defines:{WINDOW_FIELD:1,HALL_BAKED:1},side:T.DoubleSide}):null
+ const bakedInterior=()=>new T.ShaderMaterial({vertexShader,fragmentShader,defines:{STAIRCASE:1,BAKED:1,ROOM_BAKED:1},side:T.DoubleSide})
+ uniforms.beam={value:new T.Vector2()}
+ const hall=useBake?new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,defines:{WINDOW_FIELD:1,HALL_BAKED:1,BAKED:1},side:T.DoubleSide}):null
  const glass=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader,side:T.FrontSide,transparent:true,depthWrite:false})
  const sky=new T.Mesh(new T.SphereGeometry(1,32,20),new T.ShaderMaterial({
   uniforms,depthWrite:false,side:T.BackSide,defines:{LUNAR:1},
@@ -602,7 +648,7 @@ export async function lighting(scene,renderer){
  }))
  studio.frustumCulled=false;studio.renderOrder=50;studio.layers.set(2);studio.layers.enable(3);scene.add(studio)
  const bake=shadowAtlas(scene,renderer,uniforms,glass)
- return {uniforms,material,hall,glass,terrain,travelling,stairs,bake,sky}
+ return {uniforms,material,hall,bakedInterior,glass,terrain,travelling,stairs,bake,sky}
 }
 
 export function lake(scene,renderer,lights,level){
