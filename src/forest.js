@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {seed,rnd,tau,cos,sin,smooth} from './mesh.js'
-import {noise,ground,path,pitchRadius} from './land.js'
+import {noise,ground,path,pitchRadius,clearing} from './land.js'
 import {pineMaterial} from './light.js'
 // Four needle sprays. The rachis and secondary forks share a branch axis,
 // leaving gaps between the tufts even when seen in front of a bright sky.
@@ -133,15 +133,23 @@ export function woods(scene,light){
  for(const {items,type} of groups.values()){
   let mesh=new T.InstancedMesh(geo[type],material,items.length)
   mesh.name='Scots pines';mesh.userData.forest=true;mesh.renderOrder=1
-  items.forEach(([x,y,z,h],i)=>{
+  let count=0
+  items.forEach(([x,y,z,h])=>{
    const w=h*rnd(.77,1.22)
-   dummy.position.set(x,y-2.2,z)
    dummy.rotation.set(rnd(-.076,.076),rnd(0,tau),rnd(-.073,.073))
+   const color=new T.Color(rnd(-.27,.37),rnd(.86,1.41),0)
+   const yard=clearing(x,z)
+   if(yard){
+    if(yard.distance<46||yard.road<22)return
+    y+=yard.blend*(yard.height-y)
+   }
+   dummy.position.set(x,y-2.2,z)
    dummy.scale.set(w,h,w);dummy.updateMatrix()
-   mesh.setMatrixAt(i,dummy.matrix)
-   mesh.setColorAt(i,new T.Color(rnd(-.27,.37),rnd(.86,1.41),0))
+   mesh.setMatrixAt(count,dummy.matrix)
+   mesh.setColorAt(count++,color)
   })
-  total+=items.length
+  mesh.count=count
+  total+=count
   mesh.computeBoundingSphere()
   tiles.push({mesh,type})
   scene.add(mesh)

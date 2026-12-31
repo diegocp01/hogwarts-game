@@ -1,3 +1,4 @@
+import {site,hutTrail} from './hutSite.js'
 import {
   tau,cos,sin,atan2,hypot,rnd,seed,clamp,mix,smooth,sub,unit,cross,vertex,quad,tri,finish,
   ROCK,HILL
@@ -63,11 +64,12 @@ const tracks=[
  [[939,193,0],[938,151,-1],[923,126,-3],[774,126,-6],[716,147,-5],[711,330,-8],[682,419,-7],[684,467,-3]],
  [[684,467,-3],[616,446,-6],[561,408,-14],[478,396,-23],[389,378,12],[349,361,40],[311,361,80],[289,347,94]]
 ]
-const segments=tracks.flatMap(t=>t.slice(1).map(([X,Z,Y],i)=>{
+const sections=lines=>lines.flatMap(t=>t.slice(1).map(([X,Z,Y],i)=>{
  const [x,z,y]=t[i],a=X-x,b=Z-z
  return {x,z,y,a,b,c:Y-y,inv:1/(a*a+b*b),l:min(x,X)-45,r:max(x,X)+45,f:min(z,Z)-45,g:max(z,Z)+45}
 }))
-export function path(x,z){
+const mainPaths=sections(tracks),spur=sections([hutTrail])
+export function path(x,z,segments=mainPaths){
  let dist=1e9,y=0
  for(let i=0;i<segments.length;i++){
   const s=segments[i]
@@ -185,7 +187,24 @@ function mountains(x,z){
  height+=(d-2800)*.105+smooth(3500,6300,d)*(145+220*noise(x/1132,z/1295))
  return mix(water-108,height,smooth(coast-345,coast+1050,d))
 }
-function surface(cols,rows,make,m,name,sites){
+// Keep the original terrain as the seed for scattered rocks and woodland.
+// Shaping the clearing must not relocate scenery elsewhere on the lake.
+export function clearing(x,z){
+ if(x>90||x< -115||z<635||z>863)return
+ const distance=hypot(x-site.x,z-site.z),[road,grade]=path(x,z,spur)
+ if(distance>94&&road>23)return
+ const edge=smooth(47,94,distance)
+ return {road,distance,blend:1-edge*smooth(6,23,road),
+  height:mix(site.y,grade,edge)+fb(x/31,z/32,4)*.098}
+}
+function gradePoint(a,x,z){
+ const g=clearing(x,z)
+ if(!g)return a
+ const t=g.blend
+ return [mix(a[0],x,t),mix(a[1],g.height,t),mix(a[2],z,t),a[3],a[4],
+  min(a[5],-2.4*smooth(12,3,g.road))]
+}
+function surface(cols,rows,make,m,name,sites,grade){
  const p=[],arr=[],bed=water-19
  // One ghost sample on each side gives neighbouring patches identical normals
  // and worn edge shading even when a ridge runs directly along a tile boundary.
@@ -193,10 +212,11 @@ function surface(cols,rows,make,m,name,sites){
   p[i]=[]
   for(let j=0;j<=cols+2;j++)p[i][j]=make((j-1)/cols,(i-1)/rows,j-1,i-1)
  }
+ const shaped=grade?p.map((row,i)=>row.map((a,j)=>grade(a,j-1,i-1))):p
  for(let i=1;i<=rows+1;i++){
   arr[i]=[]
   for(let j=1;j<=cols+1;j++){
-   const a=p[i][j],west=p[i][j-1],east=p[i][j+1],north=p[i-1][j],south=p[i+1][j]
+   const a=shaped[i][j],west=shaped[i][j-1],east=shaped[i][j+1],north=shaped[i-1][j],south=shaped[i+1][j]
    let [,y,,tint,co,mo]=a
    // No adjacent quad reaches the visible lake bed. Keep the samples for
    // derivatives but omit this unused vertex from the GPU buffers.
@@ -210,7 +230,10 @@ function surface(cols,rows,make,m,name,sites){
     const bowl=smooth(.1,9.,offset(0)*n[0]+offset(1)*n[1]+offset(2)*n[2])
     co*=1.-.31*bowl
     tint*=1.-.106*bowl
-    if(i>1&&j>1)sampleSites(sites,a,west,north,p[i-1][j-1],n,(i+j)%2)
+    if(i>1&&j>1){
+     const normal=grade?unit(cross(sub(p[i+1][j],p[i-1][j]),sub(p[i][j+1],p[i][j-1]))):n
+     sampleSites(sites,p[i][j],p[i][j-1],p[i-1][j],p[i-1][j-1],normal,(i+j)%2)
+    }
    }
    arr[i][j]=vertex(a,n,a[0],a[2],m,tint,co,mo)
    if(i>1&&j>1&&max(y,p[i-1][j-1][1],north[1],west[1])>bed){
@@ -260,7 +283,8 @@ function massifs(sites){
    const road=path(x,z)[0]
    return [x+shear*2.82,y,z+shear*3.71,.85+d*.095,.85+clamp(d,-.86,.8)*.16,
      road<13? -2.4*smooth(13,3,road):-.05+noise(x/86,z/75)*.19-(rough*.24)]
-  },ROCK,'Crags '+(1+i*3+j),sites)
+  },ROCK,'Crags '+(1+i*3+j),sites,i<2&&j===2?
+    (a,k,l)=>gradePoint(a,xx+k*5,zz+l*5):null)
  }
 }
 export function land(){
@@ -304,6 +328,8 @@ function outcrop(x,y,z,r,h,angle,loose=false,n=null){
   const u=a*d,v=b*d
   return [x+c*u-s*v+dx*level,y+rise*level+h*(tilt+rnd(-.047,.047))-u*dip+v*.09,z+s*u+c*v+dz*level]
  }))
+ // Finish consuming this block's random offsets before clearing the trail.
+ if(z>630&&x<90&&(hypot(x-site.x,z-site.z)<58+r||path(x,z,spur)[0]<9+r))return
  const top=[x+dx,y+rise,z+dz],bottom=[x-dx,y-rise*1.27,z-dz]
  const cap=vertex(top,[0,1,0],x,z,ROCK,gain,1,-.16)
  const root=vertex(bottom,[0,-1,0],x,z,ROCK,gain,.54,-.4)

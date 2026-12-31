@@ -44,11 +44,19 @@ Let go to level out and coast. For a fast dive, pitch down while moving forward.
 
 The match is single-player. Only the Seeker is directly playable. The short match duration, steering assist, automatic reach, rival, formations and recovery rules are design choices for this version. No network service is needed.
 
-## Finding the six rooms
+## Finding the castle rooms and Hagrid’s Hut
 
 Take **Great Hall** in the guide to line up on the court. Try landing with X and walking straight ahead. To reach the **Grand Staircase**, turn right just inside the doors and follow the gallery. Fly up the open centre past the portraits and look for the brass signs. The **Library** is the first west passage, **Defence** lies up the north corridor, and **Gryffindor** is farther up on the west side. Continue through the lantern to the top landing for **Dumbledore’s office**. Each of those four guide routes also shows the full path from the court.
 
 Several upper connections require flight. You can walk on the grounds and inside, including up the entrance steps. Most other buildings remain exterior studies.
+
+Choose **Guide → Hagrid’s Hut** or tap the gold pin in **Aerial view**. The 12-second flight follows the wooden bridge and the standing stones to the pumpkin patch. [Start at the final approach](http://127.0.0.1:4640/?room=hut) in the preview build. Hold **W** to fly through the porch, or press **X** to land and walk in. On touchscreens, tap **Land** and hold **Walk**. Turn left inside to visit the storeroom.
+
+[View the hut](review/Hagrids-Hut.jpg) · [Find it on the map](review/Hagrids-Hut-map.jpg)
+
+With the hut on the map, the full aerial view measured **60.0 FPS and 113–221 draw calls** over 240 frames in Chrome at 1440 × 900 on an Apple M5. Entering by broom with the keyboard and on foot with touch controls produced zero camera contacts. The desktop hut link loaded 13.82 MB and the 390 × 844 touch emulation loaded 10.99 MB at the lake before opening the guide. Both sizes count encoded response bodies from a fresh browser context.
+
+The route follows the [Studio Tour’s description of the bridge and stone circle](https://www.wbstudiotour.co.uk/it/the-experience/explore-the-tour/sets/the-hogwarts-bridge/). The [official location guide](https://www.harrypotter.com/fact-file/locations/hagrids-hut), [Glencoe filming location](https://www.glencoescotland.com/about-glencoe/harry-potter/) and [Warner Bros. location photographs](https://www.warnerbros.co.jp/harrypotter/feature/locations/) informed the forest setting, roof shapes, chimney and garden. I chose the precise spot on the west slope, dimensions, furniture and doorway clearances to fit this terrain and allow a broom through. The hut uses the game's real-time lighting and fire effects.
 
 ## Harry’s Quidditch kit
 
@@ -107,7 +115,7 @@ All five interiors settled at **60 FPS** in the 4× CPU test. Jumping directly i
 
 Under a separate 24× CPU stress test the lowest one-second sample went from 38 to 39.3 FPS. The new build stepped from 1302 × 813 to 1088 × 680 and 885 × 553. Once the slowdown ended it recovered full detail and 60 FPS. This test validates the response to sustained slow frames. It cannot predict performance on a particular laptop or a physical phone.
 
-Full zoom-out used **112–219 draw calls** in both builds over 240 frames, at 59.75 → 60.01 FPS. Keyboard and touch tests each lost 10–160 after a brief start and won 160–20 on the first retry holding forward with tracking. Replay and exit passed. The same inputs on an unobstructed course produced identical yaw, bank, speed and field of view. Test coverage includes all nine guided routes and both match outcomes. New-player learning time remains unmeasured.
+Full zoom-out used **112–219 draw calls** in both builds over 240 frames, at 59.75 → 60.01 FPS. Keyboard and touch tests each lost 10–160 after a brief start and won 160–20 on the first retry holding forward with tracking. Replay and exit passed. The same inputs on an unobstructed course produced identical yaw, bank, speed and field of view. These measurements predate Hagrid’s Hut. The test suite now covers ten guided routes and both match outcomes. New-player learning time remains unmeasured.
 
 ### Reproduce the lighting checks
 

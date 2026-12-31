@@ -163,3 +163,11 @@ make it worth it right! like we expect big chnages
 ```text
 make sure we use this gpus wisely and they bring indeed impo\rovemts
 ```
+
+```text
+pr
+```
+
+```text
+make sure we have hagrids house in the map
+```

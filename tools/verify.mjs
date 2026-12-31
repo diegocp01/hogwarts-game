@@ -1,7 +1,8 @@
 import {assemble} from '../src/assembly.js'
 import {takeParts} from '../src/mesh.js'
 import {collision} from '../src/solid.js'
-import {eyrie,traverse,track,entry,library,common,classroom,study} from '../src/path.js'
+import {hutPoint,hutTrail,inHut} from '../src/hutSite.js'
+import {hutRoute,hutApproach,eyrie,traverse,track,entry,library,common,classroom,study} from '../src/path.js'
 import {Vector3 as V} from '../vendor/three.module.js'
 assemble()
 const parts=takeParts(),world=collision(parts)
@@ -30,6 +31,22 @@ import assert from 'node:assert/strict'
 import {hallAxes,locate} from '../src/survey.js'
 const [u,v]=hallAxes(foot.x,foot.z)
 assert.ok(u<30&&Math.abs(v)<.1&&foot.y>6&&foot.y<6.5,'walk across the stair nosings and threshold')
+// Walk from the stones to the porch and through both octagons. Keep
+// gravity on so that changes to the terrain and step heights are covered.
+{
+ const p=new V(90,2.9,662),step=new V()
+ const waypoints=[...hutTrail.map(([x,z,y])=>[x,y,z]),hutPoint(0,3,0),hutPoint(-14,3,0),hutPoint(-17,3,0)]
+ for(const [x,,z] of waypoints){
+  const limit=Math.hypot(x-p.x,z-p.z)*15+25
+  for(let j=0;j<limit;j++){
+   step.set(x-p.x,0,z-p.z).clampLength(0,.081)
+   step.y=-.19
+   world.move(p,step,true)
+  }
+  assert.ok(Math.hypot(x-p.x,z-p.z)<.1,'Clear walking path to the hut and through its side door')
+ }
+ assert.ok(inHut(p))
+}
 // Simulate a missed turn at high speed, a glancing blow and a retreat.
 for(const speed of [30,86,156,211]){
  const [x,z]=locate(21,0),p=new V(x,12,z),a=new V(.587785,0,.809017)
@@ -53,7 +70,7 @@ function simulate(keys,seconds){
  s.keys.clear();for(const key of keys)s.keys.add(key)
  for(let j=0;j<seconds*60;j++)pilotTest.update(1/60,j/60,!!interior(s.p))
 }
-for(const [path,room] of [[traverse,'Quidditch Pitch'],[library,'Library'],[common,'Gryffindor Common Room'],[classroom,'Defence Classroom'],[study,'Dumbledore’s Office'],[eyrie,'Hogwarts Castle']]){
+for(const [path,room] of [[hutRoute,'Hagrid’s Hut'],[traverse,'Quidditch Pitch'],[library,'Library'],[common,'Gryffindor Common Room'],[classroom,'Defence Classroom'],[study,'Dumbledore’s Office'],[eyrie,'Hogwarts Castle']]){
  pilotTest.guide(path)
  const start=s.p.clone(),target=path.at(-1),time=s.auto.duration
  let t=0,maxJump=0,maxAngle=0
@@ -70,6 +87,19 @@ for(const [path,room] of [[traverse,'Quidditch Pitch'],[library,'Library'],[comm
  assert.ok(maxAngle<.18&&maxJump<4.5,'No camera or rider jumps')
  console.log(zone(s.p),t.toFixed(2)+'s','max camera turn',maxAngle.toFixed(3)+' rad')
 }
+for(const walking of [false,true]){
+ pilotTest.guide(hutApproach)
+ simulate([],5)
+ assert.ok(!s.auto)
+ if(walking)assert.ok(pilotTest.walk())
+ s.keys.add('KeyW')
+ for(let j=0;j<(walking?210:70);j++){
+  pilotTest.update(1/60,j/60,!!interior(s.p))
+  assert.ok(!world.check(camera.position,.3,0,0,true),'Camera clears the porch')
+ }
+ assert.ok(inHut(s.p),'Straight ahead enters the hut')
+}
+console.log('Hut trail, annex, broom, landing and porch clearance passed')
 pilotTest.guide()
 simulate([],1)
 pilotTest.take()

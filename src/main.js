@@ -1,3 +1,6 @@
+import {chimney} from './chimney.js'
+import {hutApproach} from './path.js'
+import {hutPoint} from './hutSite.js'
 import {frameBudget} from './frameBudget.js'
 import {roomLighting} from './roomLighting.js'
 import {hallUV} from './hallUV.js'
@@ -79,6 +82,7 @@ const forest=woods(scene,lights),shrubs=heath(scene,lights,model,roofs)
 for(const mesh of scene.children)if(mesh.isInstancedMesh)outdoor.push(mesh)
 lights.bake()
 const water=lake(scene,renderer,lights,lakeLevel),fire=flamePass(renderer,camera,lights)
+const smoke=chimney(scene,lights),hutAnchor=new T.Vector3(...hutPoint(0,25,0)),pin=new T.Vector3()
 const pass=finishPass(renderer,camera,scene,lights,fire,true)
 const mount=makeHippogriff(u)
 solid.ground=roofs.height
@@ -111,6 +115,7 @@ const indoor=roomLighting(scene,lights)
 const ui=inspect?null:controls(flight,sound,light,yes=>aerial=yes,game)
 const params=new URLSearchParams(location.search)
 if(!inspect&&params.has('quidditch'))game.begin()
+else if(!inspect&&params.get('room')==='hut')flight.guide(hutApproach)
 else if(!inspect&&params.has('room'))(await import('./roomViews.js')).startView(flight,params)
 function frame(dt){
  clock+=dt
@@ -125,6 +130,7 @@ function frame(dt){
  const match=game.update(clock,dt,camera,aerial||!!inspect)
  const p=camera.position,here=zone(s.p)
  indoor.update(p,dt,quality)
+ smoke(camera)
  const enclosed=!!interior(p)&&!['Great Hall','Entrance Gallery'].includes(zone(p))
  for(const m of inside)m.visible=Math.hypot(p.x-831,p.z-834)<230&&p.y<130
  for(const m of chambers)m.visible=m.geometry.boundingSphere.distanceToPoint(p)<154
@@ -150,7 +156,7 @@ function frame(dt){
  fire.prepare(true)
  u.under.value=water.surface.visible?lakeLevel-.05:-9999
  pass.draw(1,!inspect||quality>0,budgets[quality])
- ui?.update(clock,here,aerial)
+ ui?.update(clock,here,aerial,aerial?pin.copy(hutAnchor).project(camera):null)
  const [a,b]=hallAxes(p.x,p.z),hallMix=1-T.MathUtils.smoothstep(Math.hypot(Math.max(0,Math.abs(a-5)-72),Math.max(0,Math.abs(b)-13),Math.max(0,p.y-30,-p.y)),0,23)
  sound.update(dt,{speed:aerial?0:match.playback??s.speed,hall:hallMix,...match,walk:s.walk,heavy:s.heavy,beat:!aerial&&s.beat,wingGain:s.wingGain})
 }
