@@ -57,6 +57,23 @@ export function createSound() {
       play(knocks, .54 * force, rate, 5);
       return;
     }
+    if (surface === 'brass') {
+      // The shaft takes the initial blow. The hollow hoop rings briefly
+      // at a few inharmonic frequencies as the impact dies away.
+      play(knocks, .36 * force, rate, strength < .35 ? 0 : 1);
+      const now = context.currentTime;
+      for (const [hz, volume, decay] of [[439, .042, .46], [1143, .019, .28], [1937, .011, .16]]) {
+        const mode = context.createOscillator(), gain = context.createGain();
+        mode.frequency.value = hz;
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(volume * force, now + .002);
+        gain.gain.exponentialRampToValueAtTime(.00001, now + decay);
+        mode.connect(gain).connect(master);
+        mode.start(now);
+        mode.stop(now + decay);
+      }
+      return;
+    }
     const soft = surface === 'earth';
     if (!soft) play(knocks, .39 * force, rate, strength < .35 ? 0 : 1);
     if (soft || strength > .25) {

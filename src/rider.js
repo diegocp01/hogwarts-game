@@ -2,8 +2,8 @@
 // Rigid parts share a palette of joint matrices. A separate surface carries
 // the robe from the rider’s shoulders over the broom or the saddle.
 import {batch,pleating} from './loft.js'
-import {orientPalm,gloveSurface,seat,snitchRadius} from './ballContact.js'
-import {shaft,gripAngle,saddle} from './broom.js'
+import {supportGlove,handHeel,orientPalm,gloveSurface,seat,snitchRadius} from './ballContact.js'
+import {shaft,gripAngle,gripZ,saddle} from './broom.js'
 import {robeClearance} from './flightClearance.js'
 import {shirtMark,twill} from './quidditchKit.js'
 import {clearGlass} from './riderHead.js'
@@ -211,7 +211,7 @@ export function embroidery(lights,pose){
 
 function makeBroom(mat,random){
  const {tube,oval,mesh}=batch()
- // Bent ash shaft, ferrules and spiral leather grip.
+ // Straight ash shaft, ferrules and spiral leather grip.
  const height=shaft
  const line=(z,r)=>[0,height(z),z,r]
  const handle=[]
@@ -227,7 +227,7 @@ function makeBroom(mat,random){
  oval(0,height(-3.21),-3.21,.092,.096,.127,gold,gilt)
  // Saddle, bound hazel twigs and a raised brass spine.
  saddle(tube,oval,true)
- tube([[0,-.46,.72,.07],[0,-.471,.95,.145],[0,-.486,1.29,.173],[0,-.519,1.7,.219],[0,-.565,2.24,.271],[0,-.647,2.69,.214],[0,-.734,3.17,.02]],0x653416,ash,23,.047)
+ tube([[.72,.07],[.95,.145],[1.29,.173],[1.7,.219],[2.24,.271],[2.69,.214],[3.17,.02]].map(([z,r])=>line(z,r)),0x653416,ash,23,.047)
  const woods=[0x724422,0x632f1b,0x86451c,0x995228,0x442012,0xb07736,0x4e2c1b]
  for(let i=0;i<157;i++){
   const a=2.39996*i,r=sqrt((i+.4)/157)
@@ -237,12 +237,12 @@ function makeBroom(mat,random){
   for(let j=0;j<8;j++){
    const t=j/7,z=lerp(.88,length,t),s=r*(.115+.263*sin(2.19*t)+.036*t-.151*t*t*t*t)
    const a1=a+t*.49+.14*sin(j*.83+sway)
-   twig.push([cos(a1)*s+wander*t**4,-.489+sin(a1)*s*.88-.053*(z-.85)**2+.13*t*t*sway,z,.04*(1-.93*t*t),undefined,1.17-.297*t])
+   twig.push([cos(a1)*s+wander*t**4,height(z)+sin(a1)*s*.88+.13*t*t*sway,z,.04*(1-.93*t*t),undefined,1.17-.297*t])
   }
   tube(twig,woods[Math.floor(random()*woods.length)],ash,4)
  }
  for(const [z,r,d,k] of [[.86,.15,.076,light],[1.01,.216,.186,gold],[1.25,.275,.036,light],[1.42,.308,.174,gold],[1.64,.354,.027,light]]){
-  const band=(s,f)=>[0,-.49-.053*(z-.85)**2,s,r*f,r*f*.925]
+  const band=(s,f)=>[0,height(s),s,r*f,r*f*.925]
   tube([band(z,.87),band(z+.008,1),band(z+d,1.024),band(z+d+.009,.87)],k,gilt,24,0,true)
  }
  return mesh(mat)
@@ -326,14 +326,7 @@ function makeUniform(mat){
   }
   bone(base+2)
   if(s>0)grasp=gloveSurface(parts,snitchRadius)
-  else{
-   oval(0,.058,0,.114,.133,.105,hide,leather)
-   for(let j=-1;j<=2;j++){
-    const z=(j-.5)*.057
-    tube([[-.011,.07,z,.032],[.086,.071,z,.037],[.114,-.024,z,.034],[.063,-.087,z,.032],[-.002,-.098,z,.028]],0x452319,leather,7)
-   }
-   tube([[-.042,.138,-.06,.055],[-.097,.067,-.079,.051],[-.096,-.034,-.069,.047],[-.066,-.066,-.046,.039]],hide,leather,9)
-  }
+  else supportGlove(parts)
   bone(base+3)
   tube([[0,.16,0,.122],[0,.029,0,.232],[0,-.274,0,.236],[0,-.53,0,.214],[0,-.8,0,.183],[0,-1.03,0,.155],[0,-1.13,0,.157],[0,-1.228,0,.146],[0,-1.323,0,.079]],breeches,cloth,20,.035)
   bone(base+4)
@@ -506,20 +499,19 @@ export function makeRider(lights,portrait){
    if(walk){
     const sway=s*gait*cos(stride)
     end.set(s*.652,-.183+bob+.134*sway*sway,.53*sway-.116)
-    if(s>0)orientPalm(pose[base+2],end,0,0,snitchRadius)
-    else rotate(base+2,.18,s*1.4,0,end)
+    orientPalm(pose[base+2],end,0,0,snitchRadius,s)
    }else{
-    const z=heavy?-.973:-1.48+.15*s+.154*turn
-    end.set(heavy?s*.273:0,(heavy?.36:shaft(z))+.022,z)
+    const z=heavy?-.973:gripZ(s)+.154*turn
+    end.set(heavy?s*.273:0,heavy?.36:shaft(z),z)
     if(s===1&&turn){
      const free=turn*(2-turn)
      end.lerp(tmp.set(.767,.11,-.694),free)
      end.x+=.158*sin(PI*free)
     }
-    if(s===1&&reach)end.lerp(tmp.set(.87,.91-.62*shock,-2.19+shock),reach)
-    if(s>0)orientPalm(pose[base+2],end,heavy?-.249:gripAngle(z),heavy?0:reach,snitchRadius)
-    else rotate(base+2,heavy?-.249:gripAngle(z),0,s*.57,end)
+    if(s===1&&reach)end.lerp(tmp.set(.87,1.075-.62*shock,-2.19+shock),reach)
+    orientPalm(pose[base+2],end,heavy?-.249:gripAngle,heavy||s<0?0:reach,snitchRadius,s)
    }
+   handHeel(end,pose[base+2],walk||heavy||s<0?0:reach)
    limb(base,origin,end,.81,.816,s*.91,-.253,1)
    origin.set(s*(walk||heavy?.251:.302),.113+bob,0)
    if(walk){

@@ -4,15 +4,22 @@ import {batch} from './loft.js'
 import {Vector3,Quaternion,Euler,MathUtils as M} from '../vendor/three.module.js'
 export const quaffleRadius=.424,snitchRadius=.132
 const {sin,cos,sqrt,PI,max,min}=Math
+export const gripPad=-.171
 const palmHeight=.046,pad=.084,lead=.128
 const angles=new Euler(),gripping=new Quaternion(),receiving=new Quaternion()
 export const openAmount=k=>M.smoothstep(k,.025,.79)
-export function orientPalm(matrix,wrist,pitch,k,radius){
+export function orientPalm(matrix,wrist,pitch,k,radius,side=1){
  const open=openAmount(k)
  // Local +Y is the pad normal, -Z runs from the heel to the fingers.
- gripping.setFromEuler(angles.set(pitch,PI/2,PI,'XYZ'))
+ gripping.setFromEuler(angles.set(pitch,side*PI/2,PI,'XYZ'))
  receiving.setFromEuler(angles.set(radius===quaffleRadius?-.39:-.26,.075,-.27,'YXZ'))
  return matrix.makeRotationFromQuaternion(gripping.slerp(receiving,open)).setPosition(wrist)
+}
+// The gripping pose is centred on the wood. The forearm terminates
+// outside it at the heel. When open, the hand pivots about that heel.
+export function handHeel(out,palm,k){
+ const open=openAmount(k)
+ return out.set(0,-.176*(1-open),.112*(1-open)).applyMatrix4(palm)
 }
 export function seat(out,matrix,radius){
  return out.set(0,palmHeight+pad+radius,-lead).applyMatrix4(matrix)
@@ -41,8 +48,11 @@ export function guard(point,center,normal,radius,scale=1){
 }
 // Precompute wrap poses once. Only the glove's ranges in the existing
 // character buffers change during a catch, with no additional draw calls.
-function sculpt({tube,oval},r,angle,shaft){
- const y=shaft?-.166:palmHeight,z=shaft?0:-lead
+export function supportGlove(parts){
+ sculpt(parts,quaffleRadius,0,true,-1)
+}
+function sculpt({tube,oval},r,angle,shaft,side=1){
+ const y=shaft?gripPad:palmHeight,z=shaft?0:-lead
  const leather=2,hide=0x44241b
  oval(0,y,z,.151,pad,.152,hide,leather,22,12)
  oval(0,y-.038,z+.021,.131,.067,.115,0x341a16,leather,16,9)
@@ -55,7 +65,7 @@ function sculpt({tube,oval},r,angle,shaft){
   // sphere. The opposed thumb wraps the inside edge on a separate plane.
   for(let i=0;i<=10;i++){
    const t=i/10,width=size*(1-.13*t+.055*cos(t*4*PI))*(i===10?.35:i===9?.86:1)
-   const offset=thumb?.046-.084*t:d*(.067+.029*t*(r===quaffleRadius?1:1-angle))
+   const offset=thumb?.046-.084*t:-d*(.067+.029*t*(r===quaffleRadius?1:1-angle))
    const s=thumb?.63:.34
    const reach=(thumb?.246:.288-.027*Math.abs(d))+(r===quaffleRadius?.068:0)
    const shell=r+size+.004
@@ -63,20 +73,25 @@ function sculpt({tube,oval},r,angle,shaft){
    const a=s*min(1,.172/span)+t*min(1.96,reach/span)
    let f=span*sin(a),h=r-span*cos(a)
    if(shaft){
-    const phi=(thumb?.77:.39)+t*(thumb?1.49:3.6)
-    f=.124*sin(phi);h=.082-.124*cos(phi)
+    // Fingers come over the far side of the handle. Oppose them with
+    // a thumb on the wrist side, running back under the cylinder.
+    const phi=(thumb?.58:.38)+t*(thumb?2.16:3.41)
+    const distance=thumb?.137:.128
+    f=distance*sin(phi);h=-y-pad-distance*cos(phi)
    }else{
     f=M.lerp((thumb?.096:.06)+reach*t, f,angle)
     h=M.lerp(-.055+.027*t+.063*t*t,h,angle)
    }
-   const x=thumb?-f:offset,b=thumb?offset:-f
+   // Palm up, fingers toward -Z: the right thumb is on +X.
+   const x=side*(shaft?(thumb?.09+.049*sin(t*PI*.78):-d*.065):thumb?f:offset)
+   const b=thumb?(shaft?f:offset):-f
    // Bury the root in the palm, with the distal pads free to curl.
    const base=shaft?0:1-M.smoothstep(t,0,.32)
    path.push([x*(1-.22*base),y+pad+h-(.061+max(0,h))*base,z+b*(1-.28*base),width])
    // Topstitch the backs of the leather fingers, away from the ball.
-   const phi=shaft?(thumb?.77:.39)+t*(thumb?1.49:3.6):angle*a
+   const phi=shaft?(thumb?.58:.38)+t*(thumb?2.16:3.41):angle*a
    const lift=width+.0007
-   seam.push([x-(thumb?lift*sin(phi):0),y+pad+h-lift*cos(phi),z+b-(thumb?0:lift*sin(phi)),.0029])
+   seam.push([x+(thumb&&!shaft?side*lift*sin(phi):0),y+pad+h-lift*cos(phi),z+b+(thumb?(shaft?1:0):-1)*lift*sin(phi),.0029])
   }
   tube(path,thumb?0x51291b:j%2?0x60331f:0x53271d,leather,10)
   tube(seam.slice(3,10),0x905b39,leather,5)

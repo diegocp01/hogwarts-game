@@ -279,3 +279,15 @@ Once you're done, PR with everything that is uncommitted locally.
 ```text
 Also some problems here, like the ball is the incorrect color and the face is just looks like plastilina. Here is a reference image of the ball's color and texture, Also for the little gold one.
 ```
+
+```text
+0:45 of the video harry transpasa the ring like no physics there at all, fix in the game and in the video
+```
+
+```text
+problems here too 1:05 the hand is inverted ans the broomstick is curved
+```
+
+```text
+fix the game and video also
+```

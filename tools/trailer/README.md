@@ -72,7 +72,7 @@ For the December 31 edit the L4 also rendered a separate Cycles studio check. Th
 
 ## Replace the Quidditch match
 
-Use the 2,130-frame Silverwing master as the input. The cut covers 45.100–67.100 seconds. The inputs are 104 frames of joining the match, 77 of the pass, 374 of the chase and result, and 105 of the winning replay. Chrome renders the live HUD takes at a 3× pixel ratio. The two tracking shots use 3840 × 2160 WebGL and the same match seed. The recorder runs the skipped simulation steps to preserve the state of the replay.
+Use the 2,130-frame Quidditch master as the input. The capture checks that both rider and camera have passed through the hoop without contact before joining the match. The cut covers 45.100–67.100 seconds. The inputs are 104 frames of joining the match, 77 of the pass, 374 of the chase and result, and 105 of the winning replay. Chrome renders the live HUD takes at a 3× pixel ratio. The two tracking shots use 3840 × 2160 WebGL and the same match seed. The recorder runs the skipped simulation steps to preserve the state of the replay.
 
 Start in the project root with Chrome, Playwright and FFmpeg available. Set `PLAYWRIGHT_MODULE` to the absolute path of Playwright's `index.mjs` if it is installed outside the staging directory.
 
@@ -83,8 +83,8 @@ node tools/trailer/stage.mjs "$stage/hud" --hud
 node tools/trailer/stage.mjs "$stage/cine"
 (cd "$stage/hud" && TAKE=match node play.mjs)
 (cd "$stage/cine" && FIRST=10 LAST=13 node record.mjs --match-cut)
-bash tools/trailer/replace-match.sh Hogwarts-First-Flight-Silverwing-4K.mp4 \
-  "$stage/hud/takes/match" "$stage/cine/match" Hogwarts-First-Flight-Quidditch-4K.mp4
+bash tools/trailer/replace-match.sh Hogwarts-First-Flight-Quidditch-4K.mp4 \
+  "$stage/hud/takes/match" "$stage/cine/match" Hogwarts-First-Flight-Hoops-4K.mp4
 ```
 
 The script requires a new output name. It encodes the 660 changed frames and copies the surrounding video and the complete audio stream. Source recordings, scratch frames and exports stay outside Git.

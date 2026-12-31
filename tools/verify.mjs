@@ -205,13 +205,22 @@ for(const name of Object.keys(portrait.attributes)){
 }
 console.log('Compact flight mesh attributes and lenses passed')
 
-// Use the same two approaches as the playable links.
-import {nave,impactRuns} from '../src/path.js'
+// Use the playable approaches on the complete castle collision grid.
+import {nave,impactRuns,pitchAxes} from '../src/path.js'
 for(const [approach,path] of impactRuns){
  pilotTest.guide(path);pilotTest.take();s.speed=0
  s.keys.add('KeyW')
  for(let i=0;i<120&&!s.impact;i++)pilotTest.update(1/60,i/60,false)
- assert.equal(s.impact?.surface,'stone')
+ if(approach==='centre'){
+  assert.equal(s.contacts,0)
+  for(const p of [s.p,camera.position])assert.ok(pitchAxes(p.x,p.z)[0]<184)
+  continue
+ }
+ assert.equal(s.impact?.surface,approach==='hoop'?'brass':'stone')
+ if(approach==='hoop'){
+  assert.ok(s.speed<0&&pitchAxes(s.p.x,s.p.z)[0]>184)
+  continue
+ }
  const contact=s.p.clone()
  if(approach==='wall'){
   assert.ok(s.speed<0&&s.impact.slip<.01)
@@ -223,7 +232,7 @@ for(const [approach,path] of impactRuns){
   assert.ok(s.p.distanceTo(contact)>6&&Math.abs(s.sway)>.2)
  }
 }
-console.log('Great Hall exterior rebound and sliding approaches passed')
+console.log('Hall rebound, wall slide, brass rim and open centre passed')
 // Sweep a wide chase camera against both side walls and the trusses, then
 // let the player fly clear. Measure the camera independently of the rider.
 camera.aspect=2.17

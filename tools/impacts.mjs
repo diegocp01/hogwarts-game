@@ -8,7 +8,7 @@ import {WOOD,HILL,WALL} from '../src/mesh.js'
 import {shaft} from '../src/broom.js'
 
 const normal=new V(0,0,1)
-for(const material of ['stone','wood','earth','water']){
+for(const material of ['stone','wood','earth','water','brass']){
  for(const approach of [-15,0,2,13,44,100,210])for(const slip of [0,2,30,105]){
   const v=new V(slip,0,-approach),before=v.clone()
   resolve(v,normal,material)

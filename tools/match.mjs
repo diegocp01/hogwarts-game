@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {Group,PerspectiveCamera,Vector3 as V} from '../vendor/three.module.js'
 import {shaft,riderRig,gripZ,upper,lower,balance,coast} from '../src/broom.js'
 import {fixture,launch} from '../src/quidditch.js'
+import {handHeel} from '../src/ballContact.js'
 import {pilot} from '../src/flight.js'
 import {field,pitchAxes} from '../src/path.js'
 import {snapshot,tape} from '../src/replay.js'
@@ -91,6 +92,11 @@ console.log('House matches passed • two winners, six field events, evasive fli
 // A broom may touch the saddle, but never run through the pelvis. Reserve
 // the largest ferrule radius and check the entire width of the seat.
 for(let z=-.39;z<=.41;z+=.005)assert.ok(shaft(z)+.095<-.26)
+// Ferrules, grip and brush all lie on the line between the two ends.
+for(let i=0;i<=100;i++){
+ const t=i/100
+ assert.ok(Math.abs(shaft(-3.31+7.07*t)-((1-t)*shaft(-3.31)+t*shaft(3.76)))<1e-8)
+}
 const solve=riderRig(),one=new V(),two=new V()
 let poses=0
 function checkRig(p){
@@ -101,7 +107,9 @@ function checkRig(p){
   // Both rigid segments must meet their neighbour exactly, even under load.
   for(const [i,length] of [[b,upper],[b+1,lower]]){
    one.set(0,-length,0).applyMatrix4(frames[i])
-   two.setFromMatrixPosition(frames[i+1])
+   const reach=side<0?0:Math.max(p.reach,p.present||0)
+   if(i===b+1&&(side<0||p.id%6<4))handHeel(two,wrist,reach)
+   else two.setFromMatrixPosition(frames[i+1])
    assert.ok(one.distanceTo(two)<1e-6,'Disconnected elbow or wrist')
   }
   if(side<0||p.reach===0&&!p.present&&p.id%6<4){
@@ -109,6 +117,9 @@ function checkRig(p){
    one.set(0,shaft(z),z).applyMatrix4(frames[0])
    two.setFromMatrixPosition(wrist)
    assert.ok(one.distanceTo(two)<1e-6,'Glove left the grip')
+   one.set(0,shaft(1)-shaft(0),1).transformDirection(frames[0])
+   two.set(side,0,0).transformDirection(wrist)
+   assert.ok(one.dot(two)>.99999,'Hand misaligned with shaft')
   }
  }
  poses++

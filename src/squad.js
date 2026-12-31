@@ -1,7 +1,7 @@
 import {teamFace} from './teamFaces.js'
 import {quaffle} from './matchBalls.js'
 import * as T from 'three'
-import {seat,gloveSurface,quaffleRadius,snitchRadius} from './ballContact.js'
+import {supportGlove,seat,gloveSurface,quaffleRadius,snitchRadius} from './ballContact.js'
 import {riderRig,shaft,saddle,upper,lower,rows} from './broom.js'
 import {batch} from './loft.js'
 import {embroidery} from './rider.js'
@@ -38,12 +38,12 @@ export function squad(scene,lights){
    tube([line(z,.071),line(z+.01,.089),line(z+.051,.09),line(z+.065,.071)],0xde9d44,1,16)
   }
   oval(0,shaft(-3.31),-3.31,.074,.075,.112,0xdca553,1,14)
-  tube([[0,-.46,.76,.088],[0,-.489,1.38,.219],[0,-.578,2.51,.312],[0,-.713,3.56,.028]],0x64321c,5,22,.115)
+  tube([line(.76,.088),line(1.38,.219),line(2.51,.312),line(3.56,.028)],0x64321c,5,22,.115)
   for(let j=0;j<25;j++){
    const a=2.4*j
-   tube([[.14*cos(a),-.48+.14*sin(a),1.16,.028],[.299*cos(a),-.564+.299*sin(a),2.33,.044],[.075*cos(a),-.692+.073*sin(a),3.47+.16*cos(3*a),.007]],j%2?tan:boot,5,5)
+   tube([[.14*cos(a),shaft(1.16)+.14*sin(a),1.16,.028],[.299*cos(a),shaft(2.33)+.299*sin(a),2.33,.044],[.075*cos(a),shaft(3.47+.16*cos(3*a))+.073*sin(a),3.47+.16*cos(3*a),.007]],j%2?tan:boot,5,5)
   }
-  for(const z of [.97,1.12,1.29])tube([[0,-.48,z,.112*z+.068],[0,-.48,z+.059,.113*z+.073]],0xe4aa57,1)
+  for(const z of [.97,1.12,1.29])tube([line(z,.112*z+.068),line(z+.059,.113*z+.073)],0xe4aa57,1)
   saddle(tube,oval)
   oval(0,.104,0,.432,.264,.33,0xc7ae8b,0,20,12)
   tube([[0,.074,0,.475,.355],[0,.208,0,.491,.381],[0,.355,0,.45,.34]],dye,0,24,.027)
@@ -83,7 +83,8 @@ export function squad(scene,lights){
     oval(r*s,y-.022,0,.018,.018,.018,0xd69c46,1,7,4)
    }
    bone(i+16*(arm+2))
-   if(s>0&&!beater)hands[i]=gloveSurface(parts,i===12?snitchRadius:quaffleRadius)
+   if(s<0)supportGlove(parts)
+   else if(!beater)hands[i]=gloveSurface(parts,i===12?snitchRadius:quaffleRadius)
    else{
     oval(s*.064,.042,0,.108,.115,.136,0x492219,2,16)
     for(let j=0;j<4;j++){
@@ -94,7 +95,7 @@ export function squad(scene,lights){
    }
    if(s>0&&beater)tube([[0,0,.209,.051],[0,0,-.36,.067],[0,0,-1.16,.154],[0,0,-1.29,.129]],tan,5,14)
    // Hips and soles are fixed in the saddle frame. Knees flank the
-   // swept handle and boots sit on the horizontal bars of the stirrups.
+   // straight handle and boots sit on the horizontal bars of the stirrups.
    bone(i)
    tube([[s*.301,.075,.019,.199],[s*.404,-.243,-.204,.223],[s*.507,-.633,-.517,.199],[s*.551,-.878,-.653,.188]],0xc7ae8b,0,19,.035)
    oval(s*.547,-.879,-.656,.184,.181,.193,boot,2)

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import {Vector3 as V,Triangle,Matrix4} from '../vendor/three.module.js'
 import {batch} from '../src/loft.js'
-import {gloveSurface,quaffleRadius,snitchRadius,seat,give} from '../src/ballContact.js'
+import {supportGlove,gloveSurface,quaffleRadius,snitchRadius,seat,give} from '../src/ballContact.js'
 import {quaffle,snitch} from '../src/matchBalls.js'
 import {riderRig} from '../src/broom.js'
 import {fixture} from '../src/quidditch.js'
@@ -24,6 +24,22 @@ function glove(radius){
   }
   return Math.sqrt(distance)-radius
  }
+}
+// In the palm frame a right hand opens with the thumb extending toward
+// +X. Check the real mesh, including its mirrored left supporting grip.
+const left=batch()
+supportGlove(left)
+const support=left.mesh(null).geometry
+support.computeBoundingBox()
+for(const radius of [quaffleRadius,snitchRadius]){
+ const parts=batch(),animate=gloveSurface(parts,radius),mesh=parts.mesh(null)
+ const g=mesh.geometry
+ g.computeBoundingBox()
+ assert.ok(g.boundingBox.max.x>g.boundingBox.min.x*-1,'Gripping thumb on wrong side')
+ assert.ok(Math.abs(g.boundingBox.max.x+support.boundingBox.min.x)<.001,'Supporting grip must mirror the right')
+ animate(mesh,1,0)
+ g.computeBoundingBox()
+ assert.ok(g.boundingBox.max.x>.3&&g.boundingBox.min.x>-.2,'Inverted receiving hand')
 }
 const large=glove(quaffleRadius),small=glove(snitchRadius)
 for(const [gap,radius,mesh,scale] of [

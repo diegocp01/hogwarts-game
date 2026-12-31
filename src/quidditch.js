@@ -1,6 +1,6 @@
 // The simulation uses axes along and across the pitch. A unit is 0.353 m.
 // Nothing here depends on a renderer. Both the live game and tests step it.
-import {seat,guard,give,quaffleRadius} from './ballContact.js'
+import {seat,guard,give,gripPad,quaffleRadius} from './ballContact.js'
 import {balance,riderRig} from './broom.js'
 import {Vector3 as V,MathUtils as M} from '../vendor/three.module.js'
 const {sin,cos,min,max,abs,hypot,atan2}=Math
@@ -102,11 +102,11 @@ export function fixture(seed=317,competitive=true){
   // broom. Anticipate the closest approach and slip past the carrier.
   if(owner>=0&&p.id!==owner&&p.role!=='beater'&&p!==rival&&p.reach<.2&&p.p.distanceToSquared(quaffle)<225){
    const relative=tmp.subVectors(p.v,players[owner].v)
-   force.set(0,-.166,0).applyMatrix4(solve(p)[7]).sub(quaffle)
+   force.set(0,gripPad,0).applyMatrix4(solve(p)[7]).sub(quaffle)
    const until=M.clamp(-force.dot(relative)/max(1,relative.lengthSq()),0,.14)
    force.addScaledVector(relative,until)
    const miss=force.length()
-   if(miss<1.12&&miss>.001)wish.addScaledVector(force,42*(1.12-miss)/miss)
+   if(miss<1.38&&miss>.001)wish.addScaledVector(force,42*(1.38-miss)/miss)
   }
   p.stun=max(0,p.stun-dt)
   if(p.stun>0)wish.multiplyScalar(.17)
