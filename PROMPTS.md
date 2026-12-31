@@ -312,6 +312,10 @@ and grass to like in those photos
 here the real color of the cape
 ```
 
+```text
+the video should start a bit more zoomed in like rhis zoom vibe
+```
+
 ## Hand study · built-in ImageGen
 
 Assistant’s pose reference prompt. The study was used for observation only. The hands in the game and the trailer use the game’s 3D meshes.

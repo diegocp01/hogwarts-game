@@ -113,3 +113,18 @@ The 4K captures ran in local Chrome on Apple M5 Metal. The recorded match finish
 With `npm start` running, execute `node tools/check-grips.mjs` in a second terminal. The test uses the same Playwright and Chrome setup as the recorder. It sweeps the actual hand vertices past the centreline of the grip. The separate `npm test` suite checks the triangles for each finger at rest and during ball contact.
 
 The 71-second release was checked by decoding all 2,130 frames, comparing the 442 retained video packets and full AAC stream with the previous master, and playing the export at 21 positions in Chrome. The presentation timestamps and preserved content matched. [Matched frames from both exports](../../review/grip-comparison.jpg) show the opening, first-person grip and result.
+
+## Closer lake opening
+
+The lake camera uses the reference's vertical spacing between Harry and the tallest spire. It starts at 1.49× and eases to the normal chase lens by 3.65 seconds. A vertical offset keeps the spire in view. Chrome renders the shot at 3840 × 2160 before the title is drawn. No scaling is applied to the type.
+
+To replace just the first 113 frames, use the local Grip master, Chrome, Playwright and FFmpeg as above.
+
+```sh
+npm run build
+stage=$(mktemp -d)
+node tools/trailer/stage.mjs "$stage/cine"
+(cd "$stage/cine" && node record.mjs --opening-cut)
+bash tools/trailer/replace-opening.sh Hogwarts-First-Flight-Grip-4K.mp4 \
+  "$stage/cine/opening" Hogwarts-First-Flight-Close-4K.mp4
+```

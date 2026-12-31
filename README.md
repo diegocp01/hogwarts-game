@@ -8,7 +8,9 @@ Fly from the lake, cross the viaduct, skim the four long tables and slip through
 
 ## 4K gameplay trailer
 
-The 71-second **Hogwarts-First-Flight-Grip-4K.mp4** combines two player recordings with [new game captures](tools/trailer/README.md#refresh-the-riding-kit-and-pitch) of the lake, Great Hall, Hippogriff and House match. The HUD, score and steering assist come from the running game. Chrome captures use scripted input with a pointer, click ring and key highlight. The two original recordings keep their mouse movement and original models, with a colour adjustment to the robe. The 3840 × 2160, 30 FPS edit keeps the previous soundtrack, empty interiors and night ending. The movies stay local.
+The 71-second **Hogwarts-First-Flight-Close-4K.mp4** combines two player recordings with [new game captures](tools/trailer/README.md#refresh-the-riding-kit-and-pitch) of the lake, Great Hall, Hippogriff and House match. The HUD, score and steering assist come from the running game. Chrome captures use scripted input with a pointer, click ring and key highlight. The two original recordings keep their mouse movement and original models, with a colour adjustment to the robe. The 3840 × 2160, 30 FPS edit keeps the previous soundtrack, empty interiors and night ending. The movies stay local.
+
+The [opening frame](review/opening.jpg) starts at 1.49× magnification. The [trailer camera](tools/trailer/README.md#closer-lake-opening) widens smoothly over 3.65 seconds as Harry turns toward the castle. The game camera is unchanged.
 
 [Compare the cape, grip and catch](review/grip-comparison.jpg) at 0:00, 0:47.93 and 1:02.50. At 0:45 Harry clears the open centre of the hoop. In the replay at 1:05 the right glove opens before the wrist lifts. The left hand stays on the shaft.
 

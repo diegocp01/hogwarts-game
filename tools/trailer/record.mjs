@@ -8,7 +8,8 @@ process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright')
 const preview=process.argv.includes('preview')
 const local=process.platform==='darwin'
-const first=Number(process.env.FIRST||0),last=Number(process.env.LAST||14)
+const openingCut=process.argv.includes('--opening-cut')
+const first=Number(process.env.FIRST||0),last=Number(process.env.LAST||(openingCut?0:14))
 // Render only the section of the cinematic that the gameplay edit uses.
 // Still advance the game clock through every omitted tick.
 const mountCut=process.argv.includes('--mount-cut')
@@ -19,11 +20,13 @@ const matchCut=process.argv.includes('--match-cut')
 if(matchCut&&(first!==10||last!==13||preview||mountCut))throw Error('Use FIRST=10 LAST=13 for --match-cut')
 const kitCut=process.argv.includes('--kit-cut')
 if(kitCut&&(first!==0||last!==13||preview||mountCut||matchCut))throw Error('Use FIRST=0 LAST=13 for --kit-cut')
+if(openingCut&&(first!==0||last!==0||preview||mountCut||matchCut||kitCut))throw Error('Use --opening-cut alone')
 // Half-open shot-local ranges in the 71-second master. Advance every
 // intervening tick so the title, camera paths and winning play stay in sync.
 const matchShots={teams:[2,79],catch:[18,123]}
-const cuts=kitCut?{lake:[0,113],wings:[4,114],bank:[0,47],pitch:[0,78],...matchShots}:matchCut?matchShots:null
-const dir=kitCut?'kit':matchCut?'match':preview?'preview':'out'
+const openingShots={lake:[0,113]}
+const cuts=openingCut?openingShots:kitCut?{...openingShots,wings:[4,114],bank:[0,47],pitch:[0,78],...matchShots}:matchCut?matchShots:null
+const dir=openingCut?'opening':kitCut?'kit':matchCut?'match':preview?'preview':'out'
 await mkdir(dir,{recursive:true})
 const mime={'.mp3':'audio/mpeg','.html':'text/html','.js':'text/javascript','.webp':'image/webp','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2','.bin':'application/octet-stream'}
 let ff,frames=0
