@@ -3,14 +3,15 @@
 import * as T from '../vendor/three.module.js'
 
 export async function loadPortrait(){
- const response=await fetch(new URL('../assets/harry-head.bin',import.meta.url))
+ const full=new URLSearchParams(location.search).has('portrait')
+ const response=await fetch(new URL(full?'../assets/harry-head.bin':'../assets/harry-flight.bin',import.meta.url))
  if(!response.ok)throw new Error('Missing Harry portrait')
  const body=response.body.pipeThrough(new DecompressionStream('gzip'))
  return decodePortrait(await new Response(body).arrayBuffer())
 }
 export function decodePortrait(buf){
  const [magic,count,triangles,lenses,reflected]=new Uint32Array(buf,0,5)
- if(magic!==0x34305048||!count||!lenses||lenses>=triangles||!reflected||
+ if(magic!==0x34305048||!count||!lenses||lenses>=triangles||
     reflected>=triangles||buf.byteLength!==20+(triangles+reflected)*12+count*25)
   throw new Error('Invalid portrait mesh')
  const geo=new T.BufferGeometry()
@@ -19,8 +20,8 @@ export function decodePortrait(buf){
  geo.addGroup((triangles-lenses)*3,lenses*3,1)
  // The lake shares vertex attributes, with its own shorter index buffer.
  const lake=new T.BufferGeometry()
- lake.setIndex(new T.BufferAttribute(new Uint32Array(buf,20+triangles*12,reflected*3),1))
- lake.addGroup(0,reflected*3,0)
+ lake.setIndex(new T.BufferAttribute(reflected?new Uint32Array(buf,20+triangles*12,reflected*3):geo.index.array.subarray(0,(triangles-lenses)*3),1))
+ lake.addGroup(0,lake.index.count,0)
  let offset=20+(triangles+reflected)*12
  function read(key,ArrayType,size,normalized=true){
   const values=new ArrayType(buf,offset,size*count)

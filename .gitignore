@@ -1,3 +1,7 @@
 node_modules/
 Hogwarts.glb
 .DS_Store
+
+dist/
+hogwarts-game.zip
+bake/

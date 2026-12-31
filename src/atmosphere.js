@@ -1,7 +1,10 @@
+import {windowBeam} from './sunbeams.js'
 // Integrate the air between camera and visible surface. The survey's
 // outer shadow tile also covers the lake, so a ridge screens the vapour
 // behind it while the sky beyond can still receive direct sunlight.
 export const mistVolume=/*glsl*/`
+${windowBeam}
+uniform vec2 beam;
 uniform mat4 eyeToWorld,sunView;
 uniform highp sampler2DShadow depthSun;
 uniform vec3 sun;
@@ -22,6 +25,19 @@ void main(){
  vec3 cam=eyeToWorld[3].xyz;
  float offset=interleaved(gl_FragCoord.xy);
  float density=0.,lit=0.;
+ if(beam.y>.001){
+  // The depth buffer stops integration at the actual furniture, people
+  // and railings. Keep the light anchored to the window while banking.
+  float lengthInRoom=min(dist,beam.x<1.5?53.:39.);
+  float ds=lengthInRoom/28.;
+  float sum=0.;
+  for(int j=0;j<28;j++){
+   vec3 samplePos=cam+ray*ds*(float(j)+offset);
+   sum+=lancet(samplePos,beam.x,.19);
+  }
+  gl_FragColor=vec4(min(1.,sum*ds*.064),0.,0.,sqrt(min(1.,farZ/2400.)));
+  return;
+ }
  vec3 delta=ray*span;
  vec3 p=cam+delta*offset;
  vec3 sh=(sunView*vec4(p,1.)).xyz;
@@ -52,13 +68,19 @@ void main(){
 
 export const scatterGLSL=/*glsl*/`
 uniform sampler2D airMap;
+uniform vec2 beam;
 uniform float airGain;
 vec3 inscatter(vec3 c,float z){
- if(airGain<.001||z<11.)return c;
+ if(airGain<.001||z<(beam.y>.001?1.1:11.))return c;
  vec4 air=texture2D(airMap,v);
  float limit=sqrt(min(1.,z/2400.));
  // Reject background light extrapolated onto nearby silhouettes.
  float valid=1.-smoothstep(.025,.25,abs(air.a-limit));
+ if(beam.y>.001){
+  vec3 dust=mix(vec3(.94,.93,.91),vec3(1.,.737,.446),dusk);
+  float light=beam.y*(1.-night)*valid*air.x;
+  return c+light*(dust*.34-c*.22);
+ }
  float trans=(1.-exp(-.393*air.x))*valid*airGain;
  vec3 fog=mix(vec3(.442,.549,.652),vec3(.432,.465,.537),dusk);
  vec3 warm=mix(vec3(.323,.323,.28),vec3(.518,.354,.207),dusk);

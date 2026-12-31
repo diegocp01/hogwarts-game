@@ -1,3 +1,4 @@
+import {lite} from './quality.js'
 import * as T from 'three'
 
 // Three nested orthographic views of the same sun. They remain anchored in
@@ -58,7 +59,7 @@ float shadow(vec3 p,vec3 norm){
 export function shadowAtlas(scene,renderer,uniforms,glass){
  const limit=Math.min(renderer.capabilities.maxTextureSize,renderer.getContext().getParameter(renderer.getContext().MAX_RENDERBUFFER_SIZE))
  // Keep the depth and colour atlas under 32 MiB on touch hardware.
- const size=Math.min(matchMedia('(pointer:coarse)').matches?2048:4096,2*Math.floor(limit/3))
+ const size=Math.min(lite?2048:4096,2*Math.floor(limit/3))
  const camera=new T.OrthographicCamera(-1,1,1,-1,10,3800)
  const focus=new T.Vector3(808,52,573)
  const detail=new T.Vector3(923,44,749),anchor=new T.Vector3()

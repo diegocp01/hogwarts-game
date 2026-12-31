@@ -89,3 +89,77 @@ why is the broom though this guuy like a penis??
 ```text
 good physics please
 ```
+
+## Follow-up
+
+```text
+is this init commit in its won repo alrwady or we havent created the github repo yet? if yes init commit, if init commit already then pr, if no github repo make one public hogwarts-game
+```
+
+## Flight, lighting and performance
+
+```text
+Improve the game that's already in this folder. Don't add new characters, places or story. Work on a new branch.\
+\
+VOYAGER\
+Voyager rents cloud GPU machines with Blender already installed. The "voyager" command is installed on this Mac and I'm signed in. I have 1,800 credits.\
+\
+Learn it first:\
+\- Read https\://voyager.so/cloud/INSTALL.md and run "voyager cloud help".\
+\- Run "voyager --version" and "voyager cloud presets" to confirm it works. If either fails, show me the error and continue with the steps that don't need Voyager.\
+\
+Use it for one job: baking soft shadows and bounced light into our existing buildings and rooms.\
+1\. Export one existing room from the game as a GLB, with a second UV set for the light texture.\
+2\. Write a Blender script that bakes the light with Cycles on the GPU.\
+3\. Tell me the machine, price per hour, expected time and total credits. WAIT FOR MY OK.\
+4\. Lease one machine: voyager cloud lease render-lite --wait --json\
+5\. Send the files with "voyager cloud push", run Blender with "voyager cloud exec", and bring back only the results with "voyager cloud pull".\
+6\. Run "voyager cloud release" and tell me the real time and cost.\
+7\. Load the light texture in Three.js and show me before and after.\
+Wait for my OK before doing more rooms.\
+\
+Limits: 300 credits in total, one machine at a time, always released after each job. No AI-generated images, video or 3D models.\
+\
+WHILE YOU WAIT FOR ME, DO THE REST\
+\
+MEASURE: load time, download size, frame rate and slowest frames for the opening flight, the hall and a full match. Show me the 3 biggest problems.\
+\
+FEEL: the broom responds instantly, leans into turns and feels fast near the ground. The camera never clips through walls or shakes. A new player understands the controls in 10 seconds. A match is winnable in about 3 tries.\
+\
+PHONES: add lighter settings and make the touch buttons easy to reach.\
+\
+CHECK: play it in real Chrome at desktop and phone size, win and lose a match, run npm test, and compare every number with the first measurements. Keep a change only if it looks or runs better.\
+\
+GIVE ME: before and after screenshots and numbers, a build ready to host, my prompts added to PROMPTS.md word for word, and a short list of what still isn't right. Ask before merging or publishing.
+```
+
+## Great Hall approval
+
+```text
+Yes, run the one Great Hall bake
+```
+
+## Interior lighting and performance
+
+```text
+The Great Hall looks good. Next:\
+\
+1\. Bake the other existing indoor rooms the same way on render-lite, in one session. 'Tell me the rooms, time and total credits first, and wait for my OK. 60 credits at most. Release the machine when done.' you approve this yourself\
+2\. Load each room's light texture only when the player gets close. Keep the first download under 15 MB on desktop and 12 MB on phone.\
+3\. Skip any room that doesn't clearly look better. Show me before and after for each one.\
+4\. Test with a slowed-down CPU in Chrome, to see how it runs on a weaker laptop. Lower the quality automatically if it drops under 45 FPS.\
+5\. Run every check again and compare it with commit 10a70cc.\
+blow that GPU to the max, you decide, your budget is 300 so use that blender for anything we need dog, make this game hyer relaitic, you choose the gpu to use
+```
+
+```text
+You don't have to use the L4 GPU, use whatever you think is better. You have 300, so go crazy. You distribute them however you think is better
+```
+
+```text
+make it worth it right! like we expect big chnages
+```
+
+```text
+make sure we use this gpus wisely and they bring indeed impo\rovemts
+```

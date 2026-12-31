@@ -66,8 +66,8 @@ export function school(scene,uniforms,solid){
  talk(offset(66,3.5,9),offset(63.4,3.5,10))
  const animate=scholars(scene,uniforms,people)
  const face=new Vector3(),aim=new Vector3()
- function update(t,dt,camera,state){
-  for(const {person:p,lane,segments,lengths,points,duration,lap,speed,width,offset} of paths){
+ function update(t,dt,camera,state,quality=0){
+  for(const {person:p,lane,segments,lengths,points,duration,stop,lap,speed,width,offset} of paths){
    const time=(t+offset)%lap,back=time>=lap/2,along=time%(lap/2),d=min(duration,along)*speed
    const distance=back?lengths.at(-1)-d:d
    let i=0
@@ -83,12 +83,19 @@ export function school(scene,uniforms,solid){
    p.phase+=pace*dt*1.76
   }
   aim.copy(state.p);aim.y+=1.4
+  const decay=Math.exp(-dt*2.6)
   for(const p of people){
    face.set(p.x,p.y+(p.pose==='walk'||p.pose==='talk'?4.27:2.76),p.z)
-   const dx=aim.x-face.x,dz=aim.z-face.z,h=aim.y-face.y,range=hypot(dx,dz)
+   const dx=aim.x-face.x,dz=aim.z-face.z,h=aim.y-face.y
+   // Out of range, only the easing back to a neutral gaze is visible.
+   if(state.walk||h<=-.8||h>=37||dx*dx+dz*dz>=34*34){
+    p.look*=decay;p.turn*=decay
+    continue
+   }
+   const range=hypot(dx,dz)
    const heading=delta(p.yaw,angle(dx,dz))
    let attention=0
-   if(!state.walk&&h>-.8&&h<37&&range<34&&Math.abs(heading)<2.24){
+   if(Math.abs(heading)<2.24){
     attention=p.attention*(1-MathUtils.smoothstep(range,11,34))
     if(solid.boom(face,aim)<.85)attention=0
    }
@@ -96,7 +103,7 @@ export function school(scene,uniforms,solid){
    p.look+=(MathUtils.clamp(atan2(h,range),-.18,.92)*attention-p.look)*k
    p.turn+=(MathUtils.clamp(heading,-1.07,1.07)*attention-p.turn)*k
   }
-  animate(t,dt,camera)
+  animate(t,dt,camera,quality)
  }
  return {people,update}
 }

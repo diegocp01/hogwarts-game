@@ -1,3 +1,7 @@
+import {frameBudget} from './frameBudget.js'
+import {roomLighting} from './roomLighting.js'
+import {hallUV} from './hallUV.js'
+import {lite} from './quality.js'
 import {gauntlets} from './gauntlets.js'
 import {makeHippogriff} from './hippogriff.js'
 import {crowd} from './pitch.js'
@@ -10,7 +14,7 @@ import * as T from 'three'
 import {assemble} from './assembly.js'
 import {takeParts} from './mesh.js'
 import {lakeLevel,hallAxes} from './survey.js'
-import {lightField,windowField} from './lanterns.js'
+import {lightField,windowField,startSky} from './lanterns.js'
 import {lighting,lake} from './light.js'
 import {flamePass} from './fire.js'
 import {finishPass} from './finish.js'
@@ -25,7 +29,6 @@ import {controls} from './controls.js'
 import {createSound} from './sound.js'
 
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(59,innerWidth/innerHeight,.18,18000)
-const phone=matchMedia('(pointer:coarse)').matches
 const renderer=new T.WebGLRenderer({powerPreference:'high-performance',antialias:false})
 renderer.info.autoReset=false
 const canvas=renderer.domElement
@@ -33,17 +36,20 @@ document.querySelector('#stage').appendChild(canvas)
 canvas.addEventListener('webglcontextlost',e=>e.preventDefault())
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
 function size(){
- renderer.setPixelRatio(Math.min(2,devicePixelRatio,Math.sqrt((phone?650000:1550000)/(innerWidth*innerHeight))))
+ renderer.setPixelRatio(Math.min(2,devicePixelRatio,Math.sqrt((lite?540000:1550000)/(innerWidth*innerHeight))))
  renderer.setSize(innerWidth,innerHeight,false)
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
 }
 size();addEventListener('resize',size)
-const [lights,portrait]=await Promise.all([lighting(scene,renderer),loadPortrait()])
-const u=lights.uniforms
+// Overlap downloads with deterministic geometry and collision indexing.
+const worker=startSky()
+const resources=Promise.all([lighting(scene,renderer),loadPortrait()])
 assemble()
-const model=takeParts(),roofs=roofMap(),solid=collision(model)
-u.torches={value:lightField()}
-Object.assign(u,windowField(model))
+const model=takeParts(),windows=windowField(model,worker)
+const roofs=roofMap(),solid=collision(model),torches=lightField()
+const [lights,portrait]=await resources
+const u=lights.uniforms
+u.torches={value:torches}
 let total=0
 const chambers=[],inside=[],stairwell=[],outdoor=[]
 for(const {buffer,index,name,category} of model){
@@ -54,6 +60,13 @@ for(const {buffer,index,name,category} of model){
  geo.setIndex(new T.BufferAttribute(index,1));geo.computeBoundingSphere()
  const stair=category.startsWith('stair')||category==='chamber'
  const mesh=new T.Mesh(geo,stair?lights.stairs:category==='glass'?lights.glass:category==='land'?lights.travelling:lights.material)
+ if(lights.hall&&name.startsWith('Great Hall ·')&&mesh.material===lights.material){
+  const chart=hallUV(buffer)
+  if(chart.some(v=>v>0)){
+   geo.setAttribute('uv1',new T.BufferAttribute(chart,2))
+   mesh.material=lights.hall
+  }
+ }
  mesh.name=name;mesh.userData.category=category
  scene.add(mesh);total+=index.length/3
  if(category==='land')mesh.renderOrder=name==='Highlands'?4:1
@@ -68,6 +81,7 @@ lights.bake()
 const water=lake(scene,renderer,lights,lakeLevel),fire=flamePass(renderer,camera,lights)
 const pass=finishPass(renderer,camera,scene,lights,fire,true)
 const mount=makeHippogriff(u)
+solid.ground=roofs.height
 const rider=makeRider(u,portrait),flight=pilot(camera,rider,solid,mount),s=flight.state
 scene.add(rider.root,mount.root)
 const students=school(scene,u,solid)
@@ -76,18 +90,9 @@ const game=chase(scene,flight,rider,hands,solid,u),fans=crowd(scene,u)
 const signs=boards(scene),glow=candles(scene,u),shade=shadows(scene,solid)
 // Use a short rolling sample, excluding startup and long pauses. Step back
 // only on sustained slow frames. Restore detail after a longer stable spell.
-const budgets=phone?[650000,445000,315000]:[1060000,740000,490000]
-let quality=0,sampleTime=0,frames=0,stable=0
-function tune(dt){
- if(clock<1||dt>.12)return
- sampleTime+=dt;frames++
- if(sampleTime<1.6)return
- const fps=frames/sampleTime
- stable=fps>56?stable+1:0
- if(fps<39)quality=Math.min(2,quality+1)
- if(stable>=8){quality=Math.max(0,quality-1);stable=0}
- frames=sampleTime=0
-}
+const budgets=lite?[540000,390000,275000]:[1060000,740000,490000]
+let quality=0
+const tune=frameBudget()
 let day=0,aerial=false,clock=0,previous=0
 function light(){
  day=(day+1)%3
@@ -101,8 +106,12 @@ const sound=createSound()
 const inspect=new URLSearchParams(location.search).has('portrait')
  ?(await import('./portrait.js')).inspectRider(canvas,camera,rider,flight):null
 if(!inspect)sound.prepare()
+Object.assign(u,await windows)
+const indoor=roomLighting(scene,lights)
 const ui=inspect?null:controls(flight,sound,light,yes=>aerial=yes,game)
-if(!inspect&&new URLSearchParams(location.search).has('quidditch'))game.begin()
+const params=new URLSearchParams(location.search)
+if(!inspect&&params.has('quidditch'))game.begin()
+else if(!inspect&&params.has('room'))(await import('./roomViews.js')).startView(flight,params)
 function frame(dt){
  clock+=dt
  if(inspect)inspect(clock,dt)
@@ -115,6 +124,7 @@ function frame(dt){
  camera.updateMatrixWorld()
  const match=game.update(clock,dt,camera,aerial||!!inspect)
  const p=camera.position,here=zone(s.p)
+ indoor.update(p,dt,quality)
  const enclosed=!!interior(p)&&!['Great Hall','Entrance Gallery'].includes(zone(p))
  for(const m of inside)m.visible=Math.hypot(p.x-831,p.z-834)<230&&p.y<130
  for(const m of chambers)m.visible=m.geometry.boundingSphere.distanceToPoint(p)<154
@@ -123,17 +133,19 @@ function frame(dt){
  glow.visible=inside[0].visible
  shade(s,students.people,clock)
  camera.updateMatrixWorld()
- students.update(clock,dt,camera,s)
+ students.update(clock,dt,camera,s,quality)
  fans(clock,camera)
  forest.detail(camera,true)
  camera.updateMatrixWorld()
  renderer.info.reset()
  u.flicker.value=clock;water.setTime(clock);fire.setTime(clock)
  u.liveFire.value=false
+ // A sliver of water is visible beyond the stands and through the Hall
+ // doors. Keep the surface, skipping the costly mirrored scene there.
  if(enclosed)water.surface.visible=false
  else{
   rider.reflect(true)
-  try{water.prepare(camera,true)}finally{rider.reflect(false)}
+  try{water.prepare(camera,true,!!interior(p)||match.pitch===1&&p.y<110,quality)}finally{rider.reflect(false)}
  }
  fire.prepare(true)
  u.under.value=water.surface.visible?lakeLevel-.05:-9999
@@ -147,7 +159,7 @@ let frozen=false
 function loop(now){
  const dt=previous?Math.min(.06,(now-previous)*.001):1/60
  if(!frozen&&!document.hidden&&!ui?.paused&&dt>0){
-  tune((now-previous)*.001)
+  if(previous&&clock>.5)quality=tune((now-previous)*.001)
   frame(dt)
   const {calls,triangles}=renderer.info.render
   samples.push([Math.round(now),calls,triangles,s.clock,+s.speed.toFixed(1)])
@@ -180,6 +192,6 @@ function warmup(){
 warmup()
 frame(.001)
 document.querySelector('#loading').remove()
-window.flight={rider,mount,game,students,scene,camera,renderer,flight,solid,samples,total,forest,shrubs,pass,zone,frame,freeze(value=true){frozen=value},overview(value=true){aerial=value},get clock(){return clock}}
+window.flight={lighting:indoor.entries,get quality(){return quality},rider,mount,game,students,scene,camera,renderer,flight,solid,samples,total,forest,shrubs,pass,zone,frame,freeze(value=true){frozen=value},overview(value=true){aerial=value},get clock(){return clock}}
 console.log('Ready',total,performance.now())
 requestAnimationFrame(loop)

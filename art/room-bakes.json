@@ -1,0 +1,52 @@
+{
+  "stairs": {
+    "gpu": [
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+    ],
+    "backend": "OPTIX",
+    "seconds": 16.30638988700001,
+    "samples": 256,
+    "resolution": 4096,
+    "lights": 69
+  },
+  "library": {
+    "gpu": [
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+    ],
+    "backend": "OPTIX",
+    "seconds": 14.902867770999997,
+    "samples": 256,
+    "resolution": 4096,
+    "lights": 72
+  },
+  "common": {
+    "gpu": [
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+    ],
+    "backend": "OPTIX",
+    "seconds": 12.625542631999998,
+    "samples": 256,
+    "resolution": 4096,
+    "lights": 23
+  },
+  "classroom": {
+    "gpu": [
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+    ],
+    "backend": "OPTIX",
+    "seconds": 24.842403087999998,
+    "samples": 256,
+    "resolution": 4096,
+    "lights": 25
+  },
+  "office": {
+    "gpu": [
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+    ],
+    "backend": "OPTIX",
+    "seconds": 12.154792868000001,
+    "samples": 256,
+    "resolution": 4096,
+    "lights": 21
+  }
+}

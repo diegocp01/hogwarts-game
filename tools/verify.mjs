@@ -129,3 +129,79 @@ assert.equal(reflection.attributes.position,position)
 assert.ok(reflection.index.count<portrait.index.count*.3)
 assert.ok(reflection.index.array.every(i=>i<position.count&&part.getY(i)!==11))
 console.log('Portrait geometry, glasses, blink and look back passed')
+
+// Verify the actual compact geometry used in free flight, sampling each
+// attribute at the original indices. No cropped-off lenses or broken blinks.
+const packed=gunzipSync(readFileSync(new URL('../assets/harry-flight.bin',import.meta.url)))
+const {geo:flightHead,lake:mirror}=decodePortrait(packed.buffer.slice(packed.byteOffset,packed.byteOffset+packed.byteLength))
+assert.equal(flightHead.groups[0].count,reflection.index.count)
+assert.equal(flightHead.groups[1].count,portrait.groups[1].count)
+assert.equal(mirror.index.count,reflection.index.count)
+for(const name of Object.keys(portrait.attributes)){
+ const before=portrait.attributes[name],after=flightHead.attributes[name],n=before.itemSize
+ for(let j=0;j<flightHead.index.count;j+=23){
+  const a=j<reflection.index.count?reflection.index.getX(j):portrait.index.getX(portrait.groups[1].start+j-reflection.index.count)
+  const b=flightHead.index.getX(j)
+  for(let k=0;k<n;k++)assert.equal(before.array[n*a+k],after.array[n*b+k])
+ }
+}
+console.log('Compact flight mesh attributes and lenses passed')
+
+// Sweep a wide chase camera against both side walls and the trusses, then
+// let the player fly clear. Measure the camera, independently of the rider.
+import {nave} from '../src/path.js'
+camera.aspect=2.17
+for(const dir of [1,-1]){
+ pilotTest.guide([nave(21,12),nave(21,12,dir*12)])
+ pilotTest.take()
+ s.keys.add('KeyW')
+ for(let j=0;j<480;j++){
+  if(j===80){s.keys.clear();s.keys.add('KeyA')}
+  if(j===260){s.keys.clear();s.keys.add('KeyS')}
+  pilotTest.update([1/30,.0166,.0167][j%3],j/60,true)
+  assert.ok(!world.check(camera.position,.33,0,0,true),'Camera intersects wall')
+  assert.equal(world.boom(s.p,camera.position,.27),1,'Wall between camera and rider')
+ }
+ assert.ok(s.contacts>0)
+}
+console.log('Wide camera clearance on turn, wall impact and reverse passed')
+
+import {frameBudget} from '../src/frameBudget.js'
+import {rooms} from '../src/rooms.js'
+import {shots} from '../src/roomViews.js'
+const tune=frameBudget()
+function runBudget(fps,seconds){
+ let level
+ for(let i=0;i<fps*seconds;i++)level=tune(1/fps)
+ return level
+}
+assert.equal(runBudget(46,2),0)
+assert.equal(tune(3),0)
+assert.equal(runBudget(44,2),1)
+assert.equal(runBudget(30,3),2)
+assert.equal(runBudget(51,12),2)
+assert.equal(runBudget(60,11),1)
+assert.equal(runBudget(60,11),0)
+for(const room of rooms.filter(r=>!r.skip)){
+ for(const [local] of shots[room.key]){
+  const p=new V(...local).add(new V(...room.origin))
+  assert.equal(world.check(p,1.28,-1.1,1.11,true),false,'Obstructed starting position in '+room.title)
+  assert(interior(p))
+ }
+ const chart=gunzipSync(readFileSync(new URL('../assets/rooms/'+room.key+'.bin',import.meta.url)))
+ let offset=0
+ for(const prefix of room.parts){
+  const piece=parts.find(p=>p.name.startsWith(prefix))
+  const uv=new Uint16Array(chart.buffer,chart.byteOffset+offset,piece.buffer.length/6)
+  offset+=uv.byteLength
+  assert.ok(uv.some(x=>x>0))
+  for(let i=0;i<piece.index.length;i+=3){
+   const f=piece.index
+   const mapped=uv[2*f[i]]>0
+   assert.equal(uv[2*f[i+1]]>0,mapped)
+   assert.equal(uv[2*f[i+2]]>0,mapped)
+  }
+ }
+ assert.equal(offset,chart.byteLength)
+}
+console.log('45 FPS adaptation, recovery and streamed lightmap bindings passed')
