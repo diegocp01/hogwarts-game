@@ -4,7 +4,7 @@
 
 Fly from the lake, cross the viaduct, skim the four long tables and slip through the open arch above the high table. The opening flight takes about 48 seconds and finishes over the Quidditch pitch. Touch the scene or press a key at any point to take over.
 
-[Compare seven lighting changes and see the moving landing](review/campus.html) · [Performance](#school-life-and-performance) · [Earlier room bakes](review/rooms.html)
+[Compare the robe and castle](review/clarity.html) · [Lighting and moving landing](review/campus.html) · [Performance](#flight-detail) · [Earlier room bakes](review/rooms.html)
 
 ## Play locally
 
@@ -79,6 +79,40 @@ Run `npm run build` to create `dist/`. Upload its contents to a static host supp
 
 Phones default to [Lite](http://127.0.0.1:4640/?quality=lite). Switch graphics in the controls dialog or use [Full](http://127.0.0.1:4640/?quality=full). Changing modes restarts the flight. Lite reduces render resolution, mirror size, shadow atlas size and texture detail. The two texture sets come from the same source images. Regular play downloads only one set.
 
+## Flight detail
+
+[Drag the divider on five matched views](http://127.0.0.1:4638/review/clarity.html) with `npm start`, or open the [local gallery](review/clarity.html). Each pair shows the same 864 × 624 device-pixel crop. The game ran in Chrome at 1440 × 900 with a 2× device pixel ratio. The camera moved closer for the courtyard view in both versions. The comparison PNGs stay outside the hosted game.
+
+The previous renderer expanded a 1302 × 814 image into a 1574 × 984 canvas on that screen. The browser then scaled it again. Full mode now renders the castle, rider and broom together at 2880 × 1800. That gives the scene **4.89 times as many pixels**. On 1× displays the renderer can sample a 2 × 2 block per display pixel. It limits Full to 5.6 million scene pixels and Lite to 980,000. The game can lower the resolution under sustained load and restore it as performance recovers.
+
+- [Finishing pass](src/finish.js) filters along high-contrast edges and keeps glow off the red wool. Fog, ambient occlusion and soft light run at lower resolutions. A cubic filter reconstructs the image when the game needs a smaller render target.
+- [Robe](src/rider.js) uses an 80 × 48 cloth grid, raised gold lettering, a stitched hem and a [woven texture](src/quidditchKit.js) that filters distant threads. The same lanterns and sun shadow maps light Harry and the masonry. The kit changes use the existing geometry and reference photos with no new download for fabric.
+
+To reproduce, serve a build with `npm run preview` and use installed Chrome with Playwright. The captures use a fixed simulation step. The profile runs the game in real time.
+
+```sh
+CROPS=1 node tools/clarity.mjs /tmp/flight-crops
+GAME_URL=http://127.0.0.1:4640/ DPR=2 ONLY=desktop node tools/profile.mjs /tmp/flight-retina
+```
+
+### Matched Retina flight against 2aa1ab5
+
+Chrome 159 on an Apple M5 with ANGLE Metal, fresh browser contexts, no CPU throttling. Both builds completed the lake-to-pitch route without contact and won the match. FPS uses browser frame timestamps before simulation clamping.
+
+| Measure | Merged game | Flight detail |
+| --- | ---: | ---: |
+| Initial scene pixels | 1302 × 814 | 2880 × 1800 |
+| Initial download | 13.870 MB | 13.877 MB |
+| Time to first frame | 3.35 s | 1.74 s |
+| Opening | 60 FPS | 60.0 FPS |
+| Great Hall | 60 FPS | 60.0 FPS |
+| Full flight | 60 FPS | 60.0 FPS |
+| Worst flight frame | 16.8 ms | 16.8 ms |
+| Full match | 60 FPS | 60.0 FPS |
+| Worst match frame | 16.8 ms | 16.8 ms |
+
+The final aerial check measured **113–221 draw calls and 60.0 FPS** over 240 frames. These are single runs. During tuning, repeated high-resolution flights averaged 55.6–60 FPS and matches averaged 58.1–60 FPS. One 367 ms match stall triggered a resolution drop. The final controller limits the influence of isolated stalls and retains more detail on high-density displays. Under sustained load the tested Retina viewport can step down to 2116 × 1322 and 1662 × 1039. Frame rate, sharpness and load time vary with device and system load.
+
 ## School life and performance
 
 [See the seven before and after pairs](http://127.0.0.1:4638/review/campus.html) with `npm start`. The slider changes only the baked contribution at each fixed camera position.
@@ -91,7 +125,7 @@ Phones default to [Lite](http://127.0.0.1:4640/?quality=lite). Switch graphics i
 
 Installed Chrome 159 on an Apple M5 with ANGLE Metal, 1440 × 900, fresh browser contexts and a 6× CPU slowdown. Both runs used the same GPU. The route lasted 48.23 seconds and made zero contacts. MB counts encoded response bodies in decimal units. These are individual runs, so small changes in load time may be noise.
 
-| Measure | 7142a14 | This build |
+| Measure | 7142a14 | 00418f4 |
 | --- | ---: | ---: |
 | Ready | 8.87 s | 8.76 s |
 | Initial download | 13.82 MB | 13.87 MB |

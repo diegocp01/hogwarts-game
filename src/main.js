@@ -3,7 +3,7 @@ import {movingStair} from './movingStair.js'
 import {chimney} from './chimney.js'
 import {hutApproach} from './path.js'
 import {hutPoint} from './hutSite.js'
-import {frameBudget} from './frameBudget.js'
+import {frameBudget,renderBudget} from './frameBudget.js'
 import {roomLighting} from './roomLighting.js'
 import {hallUV} from './hallUV.js'
 import {lite} from './quality.js'
@@ -40,8 +40,11 @@ const canvas=renderer.domElement
 document.querySelector('#stage').appendChild(canvas)
 canvas.addEventListener('webglcontextlost',e=>e.preventDefault())
 canvas.addEventListener('webglcontextrestored',()=>location.reload())
+let budgets
 function size(){
- renderer.setPixelRatio(Math.min(2,devicePixelRatio,Math.sqrt((lite?540000:1550000)/(innerWidth*innerHeight))))
+ const targets=[0,1,2].map(level=>renderBudget(innerWidth,innerHeight,devicePixelRatio,lite,level))
+ budgets=targets.map(r=>r.scene)
+ renderer.setPixelRatio(targets[0].output)
  renderer.setSize(innerWidth,innerHeight,false)
  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
 }
@@ -73,6 +76,9 @@ for(const {buffer,index,name,category} of model){
   }
  }
  mesh.name=name;mesh.userData.category=category
+ // Test the entrance and hall against depth before drawing the castle
+ // behind them. This is where stone and window shading cover the screen.
+ if(name.startsWith('Great Hall ·'))mesh.renderOrder=category==='interior'?-2:-1
  scene.add(mesh);total+=index.length/3
  if(category==='land')mesh.renderOrder=name==='Highlands'?4:1
  if(category==='chamber')chambers.push(mesh)
@@ -98,6 +104,7 @@ const pass=finishPass(renderer,camera,scene,lights,fire,true)
 const mount=makeHippogriff(u)
 solid.ground=roofs.height
 const rider=makeRider(u,portrait),flight=pilot(camera,rider,solid,mount),s=flight.state
+rider.root.renderOrder=-3
 scene.add(rider.root,mount.root)
 const students=school(scene,u,solid)
 const hands=gauntlets(scene,camera,u)
@@ -105,7 +112,6 @@ const game=chase(scene,flight,rider,hands,solid,u),fans=crowd(scene,u)
 const signs=boards(scene),glow=candles(scene,u),shade=shadows(scene,solid)
 // Use a short rolling sample, excluding startup and long pauses. Step back
 // only on sustained slow frames. Restore detail after a longer stable spell.
-const budgets=lite?[540000,390000,275000]:[1060000,740000,490000]
 let quality=0
 const tune=frameBudget()
 let day=0,aerial=false,clock=0,previous=0

@@ -197,10 +197,22 @@ for(const dir of [1,-1]){
 }
 console.log('Wide camera clearance on turn, wall impact and reverse passed')
 
-import {frameBudget} from '../src/frameBudget.js'
+import {frameBudget,renderBudget} from '../src/frameBudget.js'
+import {twill} from '../src/quidditchKit.js'
 import {rooms,walkMaps} from '../src/rooms.js'
 import {shots} from '../src/roomViews.js'
 const tune=frameBudget()
+const wool=twill()
+assert.equal(wool,twill())
+assert.ok(wool.generateMipmaps&&wool.image.data.every(v=>v>0&&v<255),'Filter the yarns without clipping the weave')
+const desktop=(density,level)=>renderBudget(1440,900,density,false,level)
+assert.deepEqual(desktop(2,0),{output:2,scene:2880*1800})
+assert.deepEqual(desktop(1,0),{output:1,scene:2880*1800})
+assert.ok(desktop(2,1).scene<desktop(2,0).scene&&desktop(2,2).scene<desktop(2,1).scene)
+assert.equal(desktop(2,2).output,2)
+assert.ok(desktop(2,2).scene>=2880*1800/3)
+assert.ok(renderBudget(390,844,3,true,0).scene<=1100000)
+assert.ok(renderBudget(3840,2160,2,false,0).scene<=5600000)
 function runBudget(fps,seconds){
  let level
  for(let i=0;i<fps*seconds;i++)level=tune(1/fps)
@@ -208,6 +220,8 @@ function runBudget(fps,seconds){
 }
 assert.equal(runBudget(46,2),0)
 assert.equal(tune(3),0)
+const briefStall=frameBudget()
+for(let i=0;i<120;i++)assert.equal(briefStall(i===42?.37:1/60),0)
 assert.equal(runBudget(44,2),1)
 assert.equal(runBudget(30,3),2)
 assert.equal(runBudget(51,12),2)

@@ -1,9 +1,41 @@
 // Gold appliqué from the back of the supplied Quidditch uniform.
 // Draw the letterforms once, in cloth coordinates, so the stitching and
 // shadows move with the same vertices as the fabric throughout the flight.
-import * as T from 'three'
+import * as T from '../vendor/three.module.js'
+
+let mark,weave
+
+// The wool and the satin trim share one repeatable swatch. Filtering the
+// yarns before sampling keeps them attached to the cloth as it recedes.
+export function twill(){
+ if(weave)return weave
+ const size=256,data=new Uint8Array(size*size*2)
+ let seed=1793
+ const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296-.5)
+ const yarn=Array.from({length:64},rand)
+ for(let y=0,i=0;y<size;y++){
+  for(let x=0;x<size;x++){
+   const a=x>>2,b=y>>2,over=((a+b)&3)<2
+   const thread=over?x:y,along=over?y:x
+   const crown=Math.sin(((thread&3)+.5)*Math.PI/4)
+   const twist=Math.cos((along+.5)*Math.PI/8+thread*Math.PI*.5)
+   const nap=.41*(crown-.65)+.12*twist+.31*rand()+.16*yarn[over?a:b]
+   data[i++]=Math.round(128+235*nap)
+   data[i++]=Math.round(128+72*Math.sin(y*Math.PI*.5)+66*rand())
+  }
+ }
+ weave=new T.DataTexture(data,size,size,T.RGFormat)
+ weave.wrapS=weave.wrapT=T.RepeatWrapping
+ weave.generateMipmaps=true
+ weave.minFilter=T.LinearMipmapLinearFilter
+ weave.magFilter=T.LinearFilter
+ weave.anisotropy=4
+ weave.needsUpdate=true
+ return weave
+}
 
 export function shirtMark(){
+ if(mark)return mark
  const canvas=document.createElement('canvas')
  canvas.width=768;canvas.height=1024
  const g=canvas.getContext('2d')
@@ -35,5 +67,6 @@ export function shirtMark(){
  const map=new T.CanvasTexture(canvas)
  map.flipY=false
  map.anisotropy=8
- return map
+ mark=map
+ return mark
 }

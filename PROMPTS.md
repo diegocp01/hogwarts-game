@@ -224,3 +224,11 @@ Remember you still have budget for the Voyager GPU, so use whatever GPU you want
 ```text
 we will test on mobile later
 ```
+
+```text
+pr with all uncoomited local changes
+```
+
+```text
+Merged, now work on Game quality visually, like the pixels look a little blurred when I'm playing and the castle texture and resolution is not the same as Harry flying , harrys fly9ng red is worst thatn the catsle, they shoudl all be the same
+```

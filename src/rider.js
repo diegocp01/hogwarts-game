@@ -3,22 +3,24 @@
 // the robe from the rider’s shoulders over the broom or the saddle.
 import {shaft,gripAngle,saddle} from './broom.js'
 import {robeClearance} from './flightClearance.js'
-import {shirtMark} from './quidditchKit.js'
+import {shirtMark,twill} from './quidditchKit.js'
 import {clearGlass} from './riderHead.js'
 import * as T from 'three'
 import {shadowGLSL} from './shadows.js'
+import {lampGLSL} from './lanterns.js'
 
 const {sin,cos,PI,min,max,sqrt,exp,abs}=Math, tau=2*PI
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 const lerp=(a,b,u)=>a+(b-a)*u
+const pleating=(phi,t)=>.73*sin(7*phi+t*2)+.32*cos(4*phi-t*3.1)
 const cloth=0,gilt=1,leather=2,skin=3,ash=5,mantle=7
-const robe=0x831b18,red=0x96211b,wine=0x581517,ochre=0xe1a049,light=0xfad594,gold=0xe7a846,hide=0x361b16,breeches=0xb19b79
+const robe=0x731920,red=0x8a1e22,wine=0x4c101a,ochre=0xe1a049,light=0xfad594,gold=0xe7a846,hide=0x361b16,breeches=0xb19b79
 
 export function embroidery(lights,pose){
  const sun=lights.sun||{value:V(.2,.42,1).normalize()}
  return new T.ShaderMaterial({
   side:T.DoubleSide,
-  uniforms:{...lights,sun,shirt:{value:shirtMark()},blink:{value:0},gaze:{value:0},lookBack:{value:0},pose:{value:pose},night:lights.night||{value:0},dusk:lights.dusk||{value:.65}},
+  uniforms:{...lights,sun,shirt:{value:shirtMark()},weave:{value:twill()},blink:{value:0},gaze:{value:0},lookBack:{value:0},pose:{value:pose},night:lights.night||{value:0},dusk:lights.dusk||{value:.65}},
   vertexShader:`
    attribute vec3 dye;
    attribute vec3 shut;
@@ -63,18 +65,19 @@ export function embroidery(lights,pose){
     P=p.xyz;N=mat3(m)*normal;C=dye;st=uv;kind=part.y;
     gl_Position=projectionMatrix*viewMatrix*p;
    }`,
-  fragmentShader:(lights.depthSun?'uniform float motion;\n'+shadowGLSL:'float sunVisibility(vec3 p){return 1.;}')+`
+  fragmentShader:(lights.depthSun?'uniform float motion;\n'+shadowGLSL:'float shadow(vec3 p,vec3 n){return 1.;}')+`
    #ifdef SQUAD
     varying float shirtNumber;
    #endif
    uniform vec3 sun;
    uniform float night,dusk;
-   uniform sampler2D shirt;
+   uniform sampler2D shirt,weave;
    uniform float gaze,blink;
    varying vec3 P,N,C;
    varying vec2 st;
    varying float kind;
    float sat(float x){ return clamp(x,0.,1.); }
+   ${lights.torches?lampGLSL:''}
    float hash(vec2 x){
     vec3 p=fract(x.xyx*vec3(.1031,.1030,.0973));
     return fract((p.x+p.y)*p.z+dot(p,p.yzx+33.33));
@@ -89,7 +92,8 @@ export function embroidery(lights,pose){
     vec3 c=C;
     float shine=.056,gloss=23.,wrap=.15,sheen=.14;
     float rim=1.-sat(dot(n,v));
-    float grain=hash(floor(st*vec2(148.,327.)))-.5;
+    vec2 cell=st*vec2(148.,327.);
+    float grain=(hash(floor(cell))-.5)*(1.-smoothstep(.35,1.4,length(fwidth(cell))));
     int id=int(kind+.5);
     if(id==1){
      shine=1.;gloss=52.;sheen=.3;
@@ -123,9 +127,11 @@ export function embroidery(lights,pose){
      c*=.97+fiber+.11*grain;
      shine=id==4?.044:.115;gloss=id==4?18.:35.;sheen=id==4?.061:.17;
     }else{
-     vec2 k=st*vec2(176.,288.);
-     float thread=sin(k.x)*sin(k.y)*(1.-smoothstep(1.,4.,length(fwidth(k))));
-     c*=1.+.13*grain+.097*thread;
+     vec2 repeatUV=st*(id==7?vec2(1.86,4.78):vec2(1.44,1.18));
+     vec2 yarn=texture2D(weave,repeatUV).rg-.5;
+     c*=1.+.29*yarn.r;
+     // Wool has a broad, coloured sheen. Keep the warm glint for trim.
+     shine=.024;gloss=11.;sheen=.085;
      #ifdef SQUAD
       if(id==12){
        vec2 h=(st-vec2(.5,.34))*vec2(6.,8.);
@@ -137,23 +143,34 @@ export function embroidery(lights,pose){
       }
      #endif
      if(id==7){
-      // Narrow twin stripes wrap around the cloth, including the underside.
-      float hem=min(min(st.x,1.-st.x),1.77*(1.-st.y));
+      float side=min(st.x,1.-st.x),bottom=1.77*(1.-st.y);
+      float hem=min(side,bottom);
       float piping=max(stitch(hem-.023,.006),stitch(hem-.042,.004));
-      float faced=1.-smoothstep(.014,.019,hem);
-      c*=.79+.21*smoothstep(.09,.38,st.y);
-      c=mix(c,vec3(.368,.039,.041),faced);
-      c=mix(c,vec3(.83,.477,.124)*(1.+.14*grain),piping);
-      shine+=.094*piping;
+      // Turned hem, running stitches and a recessed seam down the back.
+      float along=side<bottom?st.y*92.:st.x*42.;
+      float stitches=.55+.45*cos(along*6.283)*(1.-smoothstep(.23,.55,fwidth(along)));
+      float seam=stitch(st.x-.5,.004)*smoothstep(.41,.5,st.y);
+      c*=.87+.13*smoothstep(.09,.38,st.y);
+      c*=1.-.22*seam-.24*stitch(hem-.052,.004);
+      c*=.72+.28*smoothstep(.014,.019,hem);
+      c+=vec3(.13,.054,.026)*stitch(hem-.061,.0028)*stitches;
+      c=mix(c,vec3(.76,.448,.148)*(1.+.39*yarn.g),piping);
+      shine+=.115*piping;
       // Compensate for the changing width where the pleats begin to open.
       vec2 printUV=vec2(.5+(st.x-.5)*(1.+smoothstep(.30,.365,st.y)*.37),(st.y-.106)/.302);
-      float ink=texture2D(shirt,printUV).a;
-      float threadLight=.94+.09*grain+.041*thread;
-      c=mix(c,vec3(.997,.682,.209)*threadLight,ink);
-      shine+=.115*ink;
+      vec2 bevel=vec2(.005,.004);
+      float ink=texture2D(shirt,printUV,-.38).a;
+      float above=texture2D(shirt,printUV-bevel).a;
+      float below=texture2D(shirt,printUV+bevel).a;
+      c*=1.-.48*above;
+      float threadLight=.96+.23*yarn.g+.21*(below-above);
+      c=mix(c,vec3(.96,.698,.293)*threadLight,smoothstep(.065,.935,ink));
+      shine+=.14*ink;
      }
     }
-    float lit=sunVisibility(P), facing=dot(n,sun);
+    // The rider receives the same three levels of sun shadow as nearby
+    // stone. The moving mesh is absent from the atlas, so no slope bias.
+    float lit=shadow(P,sun), facing=dot(n,sun);
     vec3 direct=mix(vec3(1.05,.99,.86),vec3(1.29,.827,.54),dusk);
     vec3 sky=mix(vec3(.61,.704,.868),vec3(.49,.55,.695),dusk);
     sky=mix(sky,vec3(.33,.395,.554),night);
@@ -167,7 +184,9 @@ export function embroidery(lights,pose){
      light+=direct*lit*vec3(.067,.025,.016)*(1.-smoothstep(.01,.66,abs(facing)));
      light=mix(light,airy+direct*lit*.32,.105);
     }
-    vec3 color=c*light+lit*direct*sparkle;
+    vec3 glint=lit*direct*sparkle;
+    ${lights.torches?'lightFromLamps(P,n,n,v,shine,gloss,light,glint);':''}
+    vec3 color=c*light+glint;
     color+=pow(rim,2.85)*sheen*(sky+direct*lit*sat(.32+facing));
     float peak=max(color.r,max(color.g,color.b));
     if(peak>.7)color*=(1.-.3*exp(-3.33*(peak-.7)))/peak;
@@ -197,7 +216,7 @@ export function batch(){
    const t=i/(points.length-1),a=path[i]
    for(let j=0;j<n;j++){
     const phi=tau*j/n
-    const f=pleat*(.73*sin(7*phi+t*2)+.32*cos(4*phi-t*3.1))
+    const f=pleat*pleating(phi,a[6]??t)
     q.copy(points[i]).addScaledVector(u,a[3]*cos(phi)*(1+f)).addScaledVector(v,(a[4]??a[3])*sin(phi)*(1+f))
     point(q.x,q.y,q.z,col,id,j/n,t,(a[5]??1)*(.965+f*1.8))
     if(i){
@@ -320,12 +339,17 @@ function makeUniform(mat){
   bone(base)
   const sleeve=[[.169,.054],[.145,.126],[.068,.191],[-.064,.224],[-.182,.21],[-.262,.198],[-.378,.203],[-.494,.222],[-.536,.205],[-.622,.232],[-.686,.237],[-.709,.236],[-.726,.219]]
   tube(sleeve.map(([y,r])=>[0,y,0,r]),robe,cloth,28,.044)
-  // Pair of gold ribbons sewn along each loose sleeve.
+  // Follow the sleeve radius at each pleat. Straight strips disappear
+  // under the ridges, leaving broken gold lines when seen from behind.
   for(const side of [-1,1]){
-   tube(sleeve.slice(1,-1).map(([y,r],j)=>[s*(r+.002),y,side*.026+.014*sin(j*.6),.011]),ochre,cloth,8)
+   tube(sleeve.slice(1,-1).map(([y,r],j)=>{
+    const z=side*.026+.014*sin(j*.6),angle=Math.atan2(z,s*r)
+    const radius=r*(1+.044*pleating(angle,(j+1)/12))
+    return [s*(sqrt(radius*radius-z*z)+.001),y,z,.011]
+   }),ochre,cloth,8)
   }
-  for(const [y,r,w,c] of [[-.669,.241,.017,ochre],[-.704,.24,.018,ochre],[-.718,.232,.018,wine]]){
-   tube([[0,y,0,r],[0,y-w,0,r-.003]],c,cloth,28,.039)
+  for(const [y,r,w,c,t] of [[-.669,.241,.017,ochre,9.7],[-.7,.241,.015,ochre,10.6],[-.716,.234,.012,wine,11.4]]){
+   tube([[0,y,0,r,r,1,t/12],[0,y-w,0,r-.001,r-.001,1,(t+.4)/12]],c,cloth,28,.044,true)
   }
   tube([[0,-.539,0,.173],[0,-.74,0,.161],[0,-.828,0,.158],[0,-.89,0,.115]],wine,cloth,18,.041)
   bone(base+1)
@@ -367,7 +391,7 @@ function makeUniform(mat){
 
 function makeRobe(mat){
  const {point,quad,count,mesh}=batch()
- const w=56,h=48,drape=robeClearance(w,h)
+ const w=80,h=48,drape=robeClearance(w,h)
  for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
   const s=i/w,t=j/h,f=2*s-1,k=count()
   point(s,t,0,robe,mantle,s,t,.78+.22*t-.12*f*f)
@@ -391,12 +415,17 @@ function makeRobe(mat){
     // Keep the side pleats outside the raised belt as the cloth wraps
     // around the hips. Fade the allowance below the waist.
     const belt=a*a*max(0,1-b*4)*edge
-    const fold=(.164+.836*a*a+.72*b)*ripple*(1-.69*patch)+.037*patch+.123*belt
+    // Small tension folds radiate from the shoulder seams, with a line of
+    // deeper creases opening below the waist as the loose fabric fills.
+    const pull=.014*sin(24*a+9*d+shift*.45)*edge*sin(a*PI)
+    const creases=.014*sin(f*26+phase*.48+sin(f*9+a))*sin(b*PI)
+    const fold=(.164+.836*a*a+.72*b)*ripple*(1-.69*patch)+.037*patch+.123*belt+pull+creases
+    const facing=twist*edge*min(1,a*3)*max(0,1-b*5)
     // Gather from both shoulders into a central fan of pleats. The
     // waist stays square to the saddle when the head turns back.
-    q.set(f*width,1.454-1.039*a,.308+.104*a+fold-.202*edge).applyMatrix4(torso)
+    q.set(f*width,1.454-1.039*a,.308+.104*a+fold-.202*edge+.094*facing).applyMatrix4(torso)
     waist.set(f*width,.292,.452+fold-.226*edge).applyMatrix4(torso)
-    anchored.set(f*width,.373,.473+fold-.25*edge)
+    anchored.set(f*(width+.065*facing),.373,.473+fold-.25*edge+.083*facing)
     waist.lerp(anchored,twist)
     q.lerp(waist,min(1,b*5+twist*a**3))
     const billow=wind*(.135*sin(phase+f*2.74)+.064*cos(phase*1.3-f*6.1))
@@ -425,6 +454,17 @@ function makeRobe(mat){
      q.z=lerp(q.z,.012+(.394+.52*b)*cos(u)+fold,s)
     }
     q.x+=drift+f*(wrap*(walk?0:.113)+.088*belt)
+    // As the rider coasts, the skirt can settle against the hips. Guide
+    // the pleats around the breeches before checking external obstacles.
+    if(!walk&&!heavy&&q.y<.52&&q.y>-.31){
+     const r=sqrt((q.x/.602)**2+(q.z/.409)**2)
+     if(r<1.08){
+      const weight=T.MathUtils.smoothstep(q.y,-.31,.02)*(1-T.MathUtils.smoothstep(q.y,.27,.52))
+      const push=r<.92?1-r:(1.08-r)**2/.32
+      const scale=1+weight*push/max(.1,r)
+      q.x*=scale;q.z*=scale
+     }
+    }
     attr.setXYZ(k++,q.x,q.y,q.z)
    }
   }
