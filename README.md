@@ -6,6 +6,10 @@ Fly from the lake, cross the viaduct, skim the four long tables and slip through
 
 [Compare the robe and castle](review/clarity.html) · [Lighting and moving landing](review/campus.html) · [Performance](#flight-detail) · [Earlier room bakes](review/rooms.html)
 
+## 4K gameplay trailer
+
+The 54-second local movie, `Hogwarts-First-Flight-4K.mp4`, stays out of Git and the web download. The [trailer tools](tools/trailer/) run the game at fixed time steps. The edit combines the live chase camera, a first-person pursuit, custom tracking shots and the game's replay of a completed match. The lake approach, viaduct and Hall are sped up. The score and sound effects come from the game.
+
 ## Play locally
 
 Run `npm start` with Node 18 or later and open [127.0.0.1:4638](http://127.0.0.1:4638/). Use a WebGL 2 browser with hardware acceleration. The server listens on this computer only. All modules, images, fonts and sound are included. No install or build step is needed.

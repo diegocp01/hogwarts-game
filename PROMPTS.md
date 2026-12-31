@@ -236,3 +236,9 @@ Merged, now work on Game quality visually, like the pixels look a little blurred
 ```text
 add some colission stuff, what happens if harry while flying hits soemthing, real physics
 ```
+
+```text
+now use those vogayer gpus to render a video demo and trailer of the game, 4k, also try to show here interior of the buildings if any, broom flight, hippogriff (good physics ands wind in hte feathers) flight, a quididhc game etc
+
+and delte from these folder any videos or images that arent iseful anymore and miught be ssd heavy
+```

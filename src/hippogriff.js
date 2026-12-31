@@ -13,13 +13,13 @@ const cream=0xf1dfb6,buff=0xd7b37d,bronze=0xae6130,cocoa=0x683a25,hide=0x51291c
 function plumage(sceneLights,frame,wing){
  const uniforms={...sceneLights,frame:{value:frame},wing:{value:wing},
   sun:sceneLights.sun||{value:V(.21,.45,1).normalize()},night:sceneLights.night||{value:0},dusk:sceneLights.dusk||{value:.67},
-  beat:{value:new T.Vector4()},time:{value:0}}
+  beat:{value:new T.Vector4()},time:{value:0},pressure:{value:0}}
  return new T.ShaderMaterial({
   side:T.DoubleSide,uniforms,
   vertexShader:`
     uniform mat4 frame[7],wing[6];
     uniform vec4 beat;
-    uniform float time,fold;
+    uniform float time,fold,pressure;
     attribute vec3 pigment;
     attribute vec2 surface;
     varying vec3 P,N,C;
@@ -43,6 +43,18 @@ function plumage(sceneLights,frame,wing){
       mat4 M=wing[k]*(1.-v)+wing[k+1]*v;
       float flex=clamp((p.z+2.11)*.217,0.,1.);
       p.y+=flex*flex*(beat.y*.33*sin(beat.x-.23*u)+.041*sin(time*7.-p.x));
+      // The airfoil carries the load. Only the unsupported ends of the
+      // vanes flex in the slipstream, with the longest fingers lagging most.
+      if(surface.y==1.){
+       float outer=smoothstep(4.,11.6,p.x);
+       float gust=time*15.-p.z*1.9-p.x*.78+s*.46;
+       float stroke=beat.y*sin(beat.x-.24*u-.54*uv.y);
+       float tip=uv.y*uv.y*(.15+.85*outer)*(1.-fold);
+       float bend=tip*(.18*stroke+pressure*(.074+.087*sin(gust)+.039*sin(1.73*gust+.37*p.x)));
+       p.y+=bend;
+       p.z+=pressure*tip*(.147+.061*sin(gust-.62));
+       n.xz-=n.y*vec2(.29*bend,.33*bend+.074*pressure*tip*uv.x);
+      }
       p=(M*vec4(p,1.)).xyz;n=mat3(M)*n;
       // When tucked, the primaries slide down the flanks under the reins.
       float folded=fold*smoothstep(-1.7,1.25,p.z);
@@ -52,7 +64,7 @@ function plumage(sceneLights,frame,wing){
      }else{
       if(part==6){
        float u=smoothstep(2.24,5.97,p.z);
-       p.x+=u*(.43*sin(time*3.23-p.z+2.*st.x)+beat.w);
+       p.x+=u*(.43*sin(time*3.23-p.z+2.*uv.x)+beat.w);
        p.y+=u*(.17*sin(time*4.38-2.1*p.z)+.21*beat.z);
       }
       p=(frame[part]*vec4(p,1.)).xyz;n=mat3(frame[part])*n;
@@ -374,6 +386,8 @@ export function makeHippogriff(uniforms={}){
   const pulse=cos(phase-.19)*beat
   mat.uniforms.beat.value.set(phase,beat,pulse,bank)
   mat.uniforms.time.value=t
+  const load=Math.min(1.3,((state.airspeed??Math.abs(speed))/68)**2)
+  mat.uniforms.pressure.value=T.MathUtils.damp(mat.uniforms.pressure.value,load,7,dt)
   mat.uniforms.fold.value=fold
   pivot(frame[1],0,-.271,-2.654,-.27*pitch+.036*pulse+.013*sin(t*2.1),.164*bank+.026*sin(t*1.91),-.21*bank)
   for(let k=0;k<2;k++){
