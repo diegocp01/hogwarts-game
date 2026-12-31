@@ -1,3 +1,4 @@
+import {checkSchool} from './students.mjs'
 import {assemble} from '../src/assembly.js'
 import {takeParts} from '../src/mesh.js'
 import {collision} from '../src/solid.js'
@@ -197,7 +198,7 @@ for(const dir of [1,-1]){
 console.log('Wide camera clearance on turn, wall impact and reverse passed')
 
 import {frameBudget} from '../src/frameBudget.js'
-import {rooms} from '../src/rooms.js'
+import {rooms,walkMaps} from '../src/rooms.js'
 import {shots} from '../src/roomViews.js'
 const tune=frameBudget()
 function runBudget(fps,seconds){
@@ -212,8 +213,8 @@ assert.equal(runBudget(30,3),2)
 assert.equal(runBudget(51,12),2)
 assert.equal(runBudget(60,11),1)
 assert.equal(runBudget(60,11),0)
-for(const room of rooms.filter(r=>!r.skip)){
- for(const [local] of shots[room.key]){
+for(const room of [...rooms,...walkMaps].filter(r=>!r.skip)){
+ for(const [local] of shots[room.key]??[]){
   const p=new V(...local).add(new V(...room.origin))
   assert.equal(world.check(p,1.28,-1.1,1.11,true),false,'Obstructed starting position in '+room.title)
   assert(interior(p))
@@ -235,3 +236,5 @@ for(const room of rooms.filter(r=>!r.skip)){
  assert.equal(offset,chart.byteLength)
 }
 console.log('45 FPS adaptation, recovery and streamed lightmap bindings passed')
+
+checkSchool(world)

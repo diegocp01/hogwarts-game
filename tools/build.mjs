@@ -1,7 +1,7 @@
 // Dependency-free static build. Stage runtime files only, including optional
 // portrait mode and both texture tiers. No development tools or source art.
 import {cp,writeFile,readFile,mkdir,rm,readdir,stat} from 'node:fs/promises'
-import {rooms} from '../src/rooms.js'
+import {rooms,walkMaps} from '../src/rooms.js'
 import {fileURLToPath} from 'node:url'
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const paths=['index.html','src','vendor','Gallery.md','art/NOTICE.txt','art/GNM.txt','art/Photohuman.txt','assets/Cinzel.woff2','assets/audio',
@@ -11,7 +11,7 @@ for(const mode of ['flight','lite']){
  if(!maps.includes('great-hall.webp')||maps.filter(n=>n.endsWith('.webp')).length!==18)
   throw Error('Incomplete '+mode+' maps')
 }
-for(const {key,skip} of rooms){
+for(const {key,skip} of [...rooms,...walkMaps]){
  if(skip)continue
  for(const suffix of ['.bin','-flight.webp','-lite.webp']){
   if(!(await stat('assets/rooms/'+key+suffix)).size)throw Error('Empty lighting asset for '+key)

@@ -2,6 +2,7 @@
 // Rigid parts share a palette of joint matrices. A separate surface carries
 // the robe from the rider’s shoulders over the broom or the saddle.
 import {shaft,gripAngle,saddle} from './broom.js'
+import {robeClearance} from './flightClearance.js'
 import {shirtMark} from './quidditchKit.js'
 import {clearGlass} from './riderHead.js'
 import * as T from 'three'
@@ -366,7 +367,7 @@ function makeUniform(mat){
 
 function makeRobe(mat){
  const {point,quad,count,mesh}=batch()
- const w=56,h=48
+ const w=56,h=48,drape=robeClearance(w,h)
  for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
   const s=i/w,t=j/h,f=2*s-1,k=count()
   point(s,t,0,robe,mantle,s,t,.78+.22*t-.12*f*f)
@@ -374,7 +375,7 @@ function makeRobe(mat){
  }
  const veil=mesh(mat,true),g=veil.geometry,attr=g.attributes.position
  const q=V(),waist=V(),anchored=V()
- function update(gust,torso,wind,bend,walk,step,twist,heavy){
+ function update(gust,torso,wind,bend,walk,step,twist,heavy,world,root,dt){
   const lift=walk?.262:1.13+wind*1.244
   const sink=walk?2.51:1.67-wind*1.239
   let k=0
@@ -427,6 +428,7 @@ function makeRobe(mat){
     attr.setXYZ(k++,q.x,q.y,q.z)
    }
   }
+  drape(world,root,attr,dt)
   attr.needsUpdate=true;g.computeVertexNormals()
  }
  return {veil,update}
@@ -468,7 +470,7 @@ export function makeRider(lights,portrait){
   if(reach>L+M)pose[index+1].scale(tmp.set(1,(reach-L)/M,1))
  }
  let wind=-1,bankLag=0,stride=0,flutter=0
- function update(t,dt,{speed=0,bank=0,pitch=0,walk=false,heavy=false,glance=0,reach=0,eyeTarget}={}){
+ function update(t,dt,{speed=0,bank=0,pitch=0,walk=false,heavy=false,glance=0,reach=0,eyeTarget}={},world){
   const pace=Math.abs(speed),gait=walk?min(1,pace/4):0
   const target=walk?.025:min(1,.18+pace/83)
   wind=wind<0?target:lerp(wind,target,1-exp(-dt*5.8))
@@ -521,7 +523,7 @@ export function makeRider(lights,portrait){
    tmp.set(0,1.215*cos(ankle),1.215*sin(ankle)).add(end)
    rotate(14+i,ankle,-s*.075,0,tmp)
   }
-  tails.update(flutter,pose[1],wind,bankLag,Number(walk),stride,turn,heavy)
+  tails.update(flutter,pose[1],wind,bankLag,Number(walk),stride,turn,heavy,world,root,dt)
  }
  update(0,0,{speed:85})
  function focus(out){

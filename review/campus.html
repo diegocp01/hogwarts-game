@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hogwarts · Through the castle</title>
+<style>
+@font-face{font-family:Cinzel;src:url(../assets/Cinzel.woff2)}
+*{box-sizing:border-box}body{background:#0c141b;color:#f7f2e4;margin:auto;width:min(1140px,92%);font:16px/1.55 system-ui,sans-serif;padding:3.2rem 0 6rem}
+a{color:#ffe5ac;text-underline-offset:.25em}h1,h2{font:500 clamp(30px,4vw,46px)/1.1 Cinzel,Georgia,serif;color:#f9e1af;margin:.4em 0}h2{font-size:clamp(22px,3vw,30px);margin-top:2em}
+p{max-width:76ch;color:#cbd3d8}small{color:#dfc58d;text-transform:uppercase;letter-spacing:.23em;font-size:11px}
+nav{display:flex;gap:.45rem;flex-wrap:wrap;margin:1.4em 0 1em}
+button{background:transparent;border:1px solid #dbc28b62;border-radius:32px;color:#eadbbd;font:inherit;padding:.43rem .88rem;cursor:pointer}
+button:hover{border-color:#f9e1af}button[aria-pressed=true]{background:#f9e1af;color:#101a20}
+figure{margin:0;position:relative;border-radius:5px;overflow:hidden}img{display:block;width:100%;background:#111d24}
+#photo{isolation:isolate;--split:50%;aspect-ratio:1.6}#photo img{height:100%;object-fit:cover}
+#before{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#photo span{position:absolute;top:4%;padding:.25em .75em;background:#0c141bd9;border-radius:4px;color:#fff5db;font-size:14px}
+#left{left:2%}#right{right:2%}
+#edge{pointer-events:none;position:absolute;left:var(--split);top:0;bottom:0;width:2px;background:white;box-shadow:0 0 4px #000}
+#edge::after{content:'↔';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:38px;line-height:38px;text-align:center;background:#18232a;border-radius:50%;border:1px solid white;font-size:22px}
+input{cursor:ew-resize;position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;touch-action:none}
+#photo:focus-within{outline:2px solid #ffdfa2;outline-offset:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:12px}.grid img{border-radius:5px}.grid figcaption{font-size:14px;color:#dfd4b9;margin:.45em 0}
+@media(max-width:600px){body{font-size:14px;padding-top:2rem}#photo span{font-size:12px}button{padding:.4rem .7rem}}
+</style>
+</head>
+<body>
+<small>Hogwarts · First Flight</small>
+<h1>Through the castle</h1>
+<p>Drag the divider to see what the Blender bake adds to the same frame. Follow the lamps along the carpet, look under the arches and watch the colour of the stone around the fire. The game loads each lightmap as you approach.</p>
+<nav aria-label="Lightmap comparisons"></nav>
+<figure id="photo">
+ <img id="after" alt=""><img id="before" alt="">
+ <span id="left">Before</span><span id="right">After</span>
+ <div id="edge"></div>
+ <input type="range" min="0" max="100" value="50" aria-label="Percentage showing the earlier lighting">
+</figure>
+<p>Seven 4096 × 4096 bakes, 512 samples per pixel, 141 lights. The game uses smaller versions for play. <a href="http://127.0.0.1:4640/?room=hut">Fly to the hut</a></p>
+<h2>A day at school</h2>
+<div class="grid">
+<figure><img src="campus/library.jpg" alt="Two pupils talking between the shelves"><figcaption>Slow down to overhear a conversation.</figcaption></figure>
+<figure><img src="campus/floors.jpg" alt="Floor selector at the Grand Staircase"><figcaption>Step onto the compass and choose a floor.</figcaption></figure>
+<figure><img src="campus/ascent.jpg" alt="A student riding the landing"><figcaption>Ride through the portraits, then walk ahead.</figcaption></figure>
+</div>
+<h2>Clearing the Clock Tower</h2>
+<p>The Hippogriff checks the space required for a whole wingbeat. Its feathers fold against its body as the stone approaches and spread again in open air.</p>
+<div class="grid">
+<img loading="lazy" src="campus/spread.jpg" alt="Wings out on approach">
+<img loading="lazy" src="campus/tuck.jpg" alt="Folded beside the tower">
+<img loading="lazy" src="campus/clear.jpg" alt="Wings opening after passing the tower">
+</div>
+<h2>Try the flight</h2>
+<p>Run <code>npm run preview</code>, then <a href="http://127.0.0.1:4640/?benchmark">measure this device</a>. Leave the game in the foreground for the flight to the pitch. The result stays in your browser until you save it.</p>
+<script>
+const photo=document.querySelector('#photo'),slider=document.querySelector('input'),nav=document.querySelector('nav')
+slider.oninput=()=>photo.style.setProperty('--split',slider.value+'%')
+for(const [key,name] of Object.entries({hut:'Hagrid’s Hut',entrance:'Entrance gallery',reading:'Reading gallery',cloister:'South cloister',passage:'School passage',landing:'Study landing',lantern:'Headmaster’s lantern'})){
+ const button=document.createElement('button')
+ button.textContent=name
+ button.onclick=()=>{
+  for(const b of nav.children)b.setAttribute('aria-pressed',String(b===button))
+  for(const id of ['before','after']){
+   const img=document.getElementById(id)
+   img.src='campus/'+key+'-'+id+'.jpg'
+   img.alt=name+' '+id+' the lighting bake'
+  }
+ }
+ nav.appendChild(button)
+}
+nav.firstElementChild.click()
+</script>
+</body>
+</html>

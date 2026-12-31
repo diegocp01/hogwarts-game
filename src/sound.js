@@ -1,7 +1,10 @@
 // Independent stereo loops. Only the wind changes playback speed.
 // AudioParam smoothing keeps the audio clock independent of RAF.
 export function createSound() {
-  let context, master, started = false, enabled = true;
+  let context, master, started = false, enabled = true, opened = false;
+  let notify = () => {};
+  try { enabled = localStorage.getItem('flight.muted') !== 'yes'; } catch {}
+  const active = () => enabled && started && context?.state === 'running';
   let capture, wings, caughtAt = -Infinity, goalAt = -Infinity;
   const tracks = {};
 
@@ -44,7 +47,8 @@ export function createSound() {
 
   // Construct the audio device during scene setup. On some systems opening
   // it synchronously on the first flight input stalls several display frames.
-  // Nothing plays until a gesture, even in browsers that allow autoplay.
+  // Defer playback until scene warm-up finishes. Some browsers start the
+  // context on their own, others require a trusted tap or key press.
   function prepare() {
     if (!enabled) return;
     if (!context) {
@@ -64,30 +68,47 @@ export function createSound() {
       loop('crowd', 850);
       load('capture', buffer => { capture = buffer; });
       load('wings', buffer => { wings = buffer; });
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden) context.suspend();
-        else if (enabled && started) context.resume();
-      });
+      context.onstatechange = playIfReady;
+      document.addEventListener('visibilitychange', visibility);
     }
   }
 
-  function start() {
-    if (!enabled) return;
-    prepare();
-    if (!context) { enabled = false; return; }
-    if (context.state !== 'running') context.resume();
-    if (!started) {
+  function playIfReady() {
+    if (opened && !document.hidden && enabled && context?.state === 'running' && !started) {
       started = true;
       for (const {source} of Object.values(tracks)) {
         if (source.buffer) source.start();
       }
     }
+    notify(active());
+  }
+
+  function visibility() {
+    if (document.hidden) context.suspend().catch(() => {});
+    else if (started && enabled) start();
+    else playIfReady();
+  }
+
+  function open() {
+    opened = true;
+    playIfReady();
+  }
+
+  function start() {
+    if (!enabled || active() || document.hidden) return;
+    prepare();
+    if (!context) return;
+    if (context.state === 'running') playIfReady();
+    else context.resume().then(playIfReady, playIfReady);
   }
 
   function toggle() {
-    enabled = !enabled;
-    start();
+    // The first tap on a locked speaker unlocks audio instead of muting it.
+    enabled = !active();
+    try { localStorage.setItem('flight.muted', enabled ? 'no' : 'yes'); } catch {}
+    if (enabled) start();
     if (context) master.gain.setTargetAtTime(+enabled, context.currentTime, .025);
+    notify(active());
     return enabled;
   }
 
@@ -124,5 +145,12 @@ export function createSound() {
     crowd.cutoff.setTargetAtTime(850 + pitch * pitch * 9100, time, .33);
   }
 
-  return { prepare, start, toggle, update, get enabled() { return enabled; } };
+  function onChange(fn) { notify = fn; notify(active()); }
+  // Safari may grant activation only on touchend, after the flight controls
+  // have already reacted to pointerdown. Avoid toggling the speaker twice.
+  document.addEventListener('touchend', e => {
+    if (opened && !e.target.closest?.('#sound')) start();
+  }, {passive:true});
+  return { prepare, open, start, toggle, update, onChange,
+    get locked() { return enabled && !active(); } };
 }

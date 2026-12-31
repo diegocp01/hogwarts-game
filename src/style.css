@@ -57,7 +57,7 @@ dl{display:grid;grid-template-columns:1fr 1.6fr;row-gap:9px}dd{margin:0}
  header svg{width:33px}small{font-size:8px}
  strong{font-size:15px}
 }
-@media(max-width:550px){header svg{display:none}header{max-width:47%}strong{line-height:1.15;display:block;margin-top:3px}}
+@media(max-width:550px){header svg{display:none}header{max-width:calc(100% - 2 * var(--pad) - 190px)}header>div{min-width:0}strong{overflow-wrap:anywhere;line-height:1.15;display:block;margin-top:3px}}
 @media(max-height:525px){#hint{bottom:24px}#speed{display:none}}
 aside{position:absolute;bottom:max(30px,var(--pad));right:var(--pad);pointer-events:auto;display:flex;border:1px solid #f9d49150;border-radius:24px;background:var(--panel);backdrop-filter:blur(10px)}
 aside button{padding:10px 15px;color:var(--ink);font:13px Cinzel;border-radius:24px}
@@ -139,6 +139,7 @@ aside button+button{border-left:1px solid #f9d49138}
 #sheet .reload{font-size:12px;margin-bottom:0}
 @media(max-width:370px){
  #map,nav button{width:35px}
+ header{max-width:calc(100% - 2 * var(--pad) - 158px)}
  strong{font-size:13px}
  #stick{width:98px;height:98px}
  #hud:not(.fixture) #speed{bottom:calc(214px + env(safe-area-inset-bottom))}
@@ -156,3 +157,12 @@ aside button+button{border-left:1px solid #f9d49138}
 #hutPin::before,#hutPin::after{position:absolute;content:"";background:var(--gold);top:100%;left:14px;width:1px;height:23px}
 #hutPin::after{top:calc(100% + 20px);transform:translateX(-50%) rotate(45deg);width:8px;height:8px;border:1px solid #382515;box-shadow:0 0 8px #ffd992}
 #hutPin:hover,#hutPin:focus-visible{color:white;border-color:var(--gold);background:#3e3026}
+
+#sound.unlock{color:var(--gold);box-shadow:inset 0 0 0 1px #ffd18e85}
+.settings{flex-wrap:wrap}
+.timing{position:absolute;top:calc(74px + var(--pad));right:var(--pad);background:var(--panel);padding:6px 12px;border-radius:14px;color:var(--gold);font-size:12px}
+#sheet table{width:100%;border-collapse:collapse;text-align:right;font:14px/2 system-ui;font-variant-numeric:tabular-nums}
+#sheet th{font-size:12px;color:var(--gold)}
+#sheet tr{border-bottom:1px solid #f9d49138}
+#sheet :is(th,td):first-child{text-align:left}
+@media(max-width:420px){.timing{top:calc(105px + var(--pad))}#sheet table{font-size:12px}}

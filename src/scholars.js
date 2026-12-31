@@ -306,7 +306,7 @@ export function scholars(scene,uniforms,people){
   tint(offset+8,silk[p.house??(i%4)],0)
   tint(offset+12,choice(eyes,4),(hash(9)%100)/100)
   return {height:.901+.138*(hash(4)%100)/100,width:.946+.109*(hash(3)%100)/100,
-   bias:hash(6)*.001,style:1+hash(7)%4,walk:+(p.pose==='walk'),nod:0,yaw:0}
+   bias:hash(6)*.001,style:1+hash(7)%4,walk:+(p.pose==='walk'),nod:0,yaw:0,speech:0,listen:0,task:1}
  })
  const world=new T.Matrix4(),bone=Array.from({length:16},()=>new T.Matrix4()),result=new T.Matrix4()
  const rq=new T.Quaternion(),euler=new T.Euler(),scale=V(),point=V(),a=V(),b=V(),axis=V(),side=V(),joint=V(),down=V(0,-1,0)
@@ -333,67 +333,75 @@ export function scholars(scene,uniforms,people){
   for(const g of tiers)g.instanceCount=0
   const ease=1-exp(-dt*8)
   for(let i=0;i<people.length;i++){
-   const p=people[i],state=peopleState[i],eating=p.pose==='eat',seated=eating||p.pose==='sit',chat=p.pose==='talk'
+   const p=people[i],state=peopleState[i],eating=p.pose==='eat',seat=p.seated
    state.walk+=ease*(+(p.pose==='walk')-state.walk)
    state.nod+=ease*((p.look||0)-state.nod)
    state.yaw+=ease*((p.turn||0)-state.yaw)
-   bounds.center.set(p.x,p.y+(seated?.547:2.392),p.z)
+   state.speech+=ease*(+p.speaking-state.speech)
+   state.listen+=ease*(+p.listening-state.listen)
+   const busy=!p.speaking&&!p.listening&&(p.activity==='eat'||p.activity==='write')
+   state.task+=ease*(+busy-state.task)
+   bounds.center.set(p.x,p.y+2.392-seat*1.845,p.z)
    const dist=bounds.center.distanceToSquared(camera.position)
    if(dist>(245-quality*40)**2||!volume.intersectsSphere(bounds))continue
    const g=tiers[dist<(38-quality*8)**2?0:1],stamp=t+state.bias
    const blink=clamp((.998-cos(stamp*1.288))/.016)
-   g.attributes.actor.setXYZW(g.instanceCount++,i,state.style,eating?1:seated?2:0,blink)
+   const lounge=p.room==='common'
+   g.attributes.actor.setXYZW(g.instanceCount++,i,state.style,seat<.89||lounge?0:eating?1:2,blink)
    const sc=state.height,w=sc*state.width
    world.makeRotationY(p.yaw||0).scale(scale.set(w,sc,w)).setPosition(p.x,p.y,p.z)
    const phase=p.phase||0,swing=cos(phase)*state.walk,step=sin(phase)*state.walk
-   const gesture=clamp(.28+.73*sin(2.6*stamp)+.21*sin(8*stamp))
+   const gesture=state.speech*clamp(.44+.66*sin(2.6*stamp)+.21*sin(8*stamp))
    const bite=clamp(1.37*cos(stamp*1.46)-.22)
-   const eat=bite*bite*(3-2*bite)
+   const eat=eating?state.task*bite*bite*(3-2*bite):0
    const breath=.022*sin(stamp*2.47)
-   const hip=seated?.174:2.632-.101*swing*swing
+   const hip=.174*seat+(2.632-.101*swing*swing)*(1-seat)
    const sway=.049*step+.021*sin(stamp*1.41)
-   const lean=seated?-.218-.14*eat:-.035-.078*state.walk-.046*gesture
+   const lean=-.035-.078*state.walk-.046*gesture-seat*(.048+.133*state.task+.14*eat)-.88*seat*(1-seat)
    const attention=clamp(state.nod*3+abs(state.yaw)*.64)
-   const bend=state.nod-(seated?(eating?.156:.41)*(1-attention):0)+(chat?.057*sin(stamp*4.33):0)+breath
+   const nod=.097*state.listen*max(0,cos(stamp*3.38))+.057*state.speech*sin(stamp*4.33)
+   const bend=state.nod-seat*(eating?.156:.41)*(1-attention)*state.task+nod+breath
    const offset=i*rows*4
-   data[offset+259]=chat?.022*gesture*abs(sin(13.8*stamp)):eating?.011*eat:0
-   data[offset+267]=seated?-.16:.33*abs(step)+.237*state.walk
+   data[offset+259]=.027*state.speech*abs(sin(13.8*stamp)*cos(4.38*stamp))+.011*eat
+   data[offset+267]=-.16*seat+.33*abs(step)+.237*state.walk
    point.set(sway,hip,0)
    rotation(0,0,-.056*swing,0,point)
-   rotation(1,lean+breath,.126*swing+.077*sin(stamp*1.174),sway*.56,point)
+   rotation(1,lean+breath,.126*swing+.077*sin(stamp*1.174)+state.yaw*.16,sway*.56,point)
    point.set(0,1.525,-.046).applyMatrix4(bone[1])
    rotation(2,bend,state.yaw+.109*sin(stamp*1.672),.038*cos(stamp*1.427),point)
    for(let j=0;j<2;j++){
     const s=j*2-1,k=3+j*3
     a.set(.216*s,0,0).applyMatrix4(bone[0])
-    if(seated)b.set(s*.301,.214-1.424/sc,-.848)
-    else b.set(.217*s,.223+max(0,-s*step)*.324,-s*swing*.693)
+    b.set(s*(.217+.084*seat),.223+max(0,-s*step)*.324-seat*(.009+1.424/sc),-s*swing*.693*(1-seat)-.848*seat)
     limb(k,1.213,1.212,s*.071,0,-1)
     rotation(k+2,-.316*max(0,-s*step),-s*.062,0,b)
     a.set(.484*s,1.353,0).applyMatrix4(bone[1])
-    if(seated){
-     if(eating&&j===1){
+    const lift=j?gesture:.46*gesture
+    if(seat>0){
+     if(lounge){
+      const reach=p.activity==='chess'&&j?.44*clamp(2.1*cos(stamp*.66)-1.14):0
+      b.set(.46*s,.54+.76*lift+.24*reach,-.8-.37*lift-reach)
+     }else if(eating&&j===1){
       point.set(0,.209,-.328).applyMatrix4(bone[2])
       point.x+=.343;point.y+=.108;point.z-=.307
       b.set(.422,1.131/sc,-1.127/w).lerp(point,eat)
       b.y+=.092*sin(PI*eat)
       bone[15].makeRotationY(-1.159*(1-eat)).setPosition(b.x,b.y-.114,b.z)
      }else if(j===1){
-      const stroke=.193*sin(stamp*2.063)+.042*sin(stamp*12.771)
-      const progress=.102*cos(stamp*2.71)+.044*cos(stamp*15.441)
+      const stroke=(.193*sin(stamp*2.063)+.042*sin(stamp*12.771))*state.task
+      const progress=(.102*cos(stamp*2.71)+.044*cos(stamp*15.441))*state.task
       const reading=p.y<45
       b.set(.201+stroke,(reading?1.38:1.13)/sc+.025*sin(stamp*9.076),-(reading?1.509:1.297)/w+progress)
       bone[15].makeRotationZ(.094*sin(stamp*5.231)).setPosition(b.x,b.y-.092,b.z)
-     }else b.set(s*(.474+.032*sin(stamp*3)),1.102/sc+.046*sin(stamp*3.4),-1.02+.086*sin(stamp*2.831))
-    }else{
-     const lift=chat?(j?gesture:.46*gesture):0
-     b.set(.606*s,hip-.163+.103*swing*swing+.88*lift, .51*s*swing-.139-.773*lift)
+     }else b.set(s*(.474+.032*sin(stamp*3)+.13*gesture),1.102/sc+.046*sin(stamp*3.4)+.53*gesture,-1.02+.086*sin(stamp*2.831))
     }
+    const handX=.606*s,handY=hip-.163+.103*swing*swing+.88*lift,handZ=.51*s*swing-.139-.773*lift
+    if(!seat)b.set(handX,handY,handZ)
+    else if(seat<1)b.lerp(point.set(handX,handY,handZ),1-seat)
     limb(9+j*3,.791,.734,s*.64,-.864,.817)
-    const lift=chat?(j?gesture:.46*gesture):0
-    rotation(11+j*3,seated?.754:.126+1.464*lift,seated?-.56*s:-s*(1.19-.906*lift),s*lift*.583,b)
+    rotation(11+j*3,seat*.754+(1-seat)*(.126+1.464*lift),-s*(seat*.56+(1-seat)*(1.19-.906*lift)),s*lift*.583,b)
    }
-   for(let j=0;j<(seated?16:15);j++)result.multiplyMatrices(world,bone[j]).toArray(data,offset+16*j)
+   for(let j=0;j<(seat&&!lounge?16:15);j++)result.multiplyMatrices(world,bone[j]).toArray(data,offset+16*j)
   }
   let visible=0
   for(const g of tiers){

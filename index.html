@@ -7,6 +7,8 @@
 <title>Hogwarts · First Flight</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="./src/style.css">
+<link rel="stylesheet" href="./src/movingStair.css">
+<link rel="stylesheet" href="./src/students.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
 <body>
@@ -38,6 +40,7 @@
  <button id="skip" hidden>Skip replay</button>
  <aside><button id="join" hidden title="Start a house match (J)">Play match</button><button id="quit" title="Leave match (Esc)">Exit</button><button id="aim" hidden title="Assist steering (T)">Track</button><button id="ride" title="Change mount (V)">Hippogriff</button><button id="walk" title="Land or take off (X)">Land</button><button id="view" title="First person (C)">Look</button></aside>
  <div id="hint"></div>
+ <div id="conversation" hidden><b></b><span></span></div>
  <div id="speed"><span>0</span> <small>km/h</small><i></i></div>
  <div id="touch"><div id="stick" aria-label="Steer and pitch"><i></i></div><button data-key="Rise" aria-label="Rise">↑</button><button data-key="Drop" aria-label="Descend">↓</button><button data-key="Fwd">Fly</button><button data-key="Back">Brake</button></div>
 </div>

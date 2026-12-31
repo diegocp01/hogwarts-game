@@ -1,0 +1,128 @@
+{
+  "cloister": {
+    "gpu": [
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+    ],
+    "backend": "OPTIX",
+    "seconds": 19.703127631999998,
+    "quantiles": [
+      0.006499995943158865,
+      0.006499995943158865,
+      0.03527547046542168,
+      0.12931683659553528,
+      0.23746775984764104,
+      0.4572023355960848
+    ],
+    "samples": 512,
+    "resolution": 4096,
+    "lights": 30
+  },
+  "entrance": {
+    "gpu": [
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+    ],
+    "backend": "OPTIX",
+    "seconds": 15.252227577999989,
+    "quantiles": [
+      0.006185108935460449,
+      0.006499995943158865,
+      0.012587793171405792,
+      0.08238451555371284,
+      0.16938284784555427,
+      0.37406401157379343
+    ],
+    "samples": 512,
+    "resolution": 4096,
+    "lights": 8
+  },
+  "hut": {
+    "gpu": [
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+    ],
+    "backend": "OPTIX",
+    "seconds": 22.699047807999996,
+    "quantiles": [
+      0.0023095974233001476,
+      0.006087706424295902,
+      0.037866514176130295,
+      0.12553054839372635,
+      0.22055048793554305,
+      0.6878078913688657
+    ],
+    "samples": 512,
+    "resolution": 4096,
+    "lights": 15
+  },
+  "landing": {
+    "gpu": [
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+    ],
+    "backend": "OPTIX",
+    "seconds": 12.070181815000012,
+    "quantiles": [
+      0.006499995943158865,
+      0.006499995943158865,
+      0.006815781584009528,
+      0.035635931417346,
+      0.055369745939970016,
+      0.21360220819711695
+    ],
+    "samples": 512,
+    "resolution": 4096,
+    "lights": 2
+  },
+  "lantern": {
+    "gpu": [
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+    ],
+    "backend": "OPTIX",
+    "seconds": 36.176137971,
+    "quantiles": [
+      0.005758583080023527,
+      0.04370718356221914,
+      0.4118446111679077,
+      0.7421364635229111,
+      0.996904194355011,
+      1.2701394081115724
+    ],
+    "samples": 512,
+    "resolution": 4096,
+    "lights": 58
+  },
+  "passage": {
+    "gpu": [
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+    ],
+    "backend": "OPTIX",
+    "seconds": 16.909969132999997,
+    "quantiles": [
+      0.006499995943158865,
+      0.006499995943158865,
+      0.042589206248521805,
+      0.14341245591640472,
+      0.23773598968982718,
+      0.42963226556777984
+    ],
+    "samples": 512,
+    "resolution": 4096,
+    "lights": 22
+  },
+  "reading": {
+    "gpu": [
+      "NVIDIA RTX PRO 6000 Blackwell Server Edition"
+    ],
+    "backend": "OPTIX",
+    "seconds": 15.437880450999998,
+    "quantiles": [
+      0.006499994546175003,
+      0.006499995943158865,
+      0.0193755142390728,
+      0.12462744116783142,
+      0.2511696517467499,
+      0.46787418127059843
+    ],
+    "samples": 512,
+    "resolution": 4096,
+    "lights": 6
+  }
+}

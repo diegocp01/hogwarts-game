@@ -1,6 +1,8 @@
 import {lite} from './quality.js'
 import * as T from 'three'
 
+export const exteriorLayer=4
+
 // Three nested orthographic views of the same sun. They remain anchored in
 // plan space during a move, so a roof edge never chases the moving camera.
 // Large inset: campus, lower right: landscape, upper right: entrance details.
@@ -61,6 +63,7 @@ export function shadowAtlas(scene,renderer,uniforms,glass){
  // Keep the depth and colour atlas under 32 MiB on touch hardware.
  const size=Math.min(lite?2048:4096,2*Math.floor(limit/3))
  const camera=new T.OrthographicCamera(-1,1,1,-1,10,3800)
+ camera.layers.enable(exteriorLayer)
  const focus=new T.Vector3(808,52,573)
  const detail=new T.Vector3(923,44,749),anchor=new T.Vector3()
  const depth=new T.DepthTexture(size*1.5,size,T.UnsignedIntType)

@@ -1,0 +1,17 @@
+/* One unobtrusive line group at a time, outside the thumb controls. */
+#conversation{
+ position:absolute;left:50%;bottom:max(105px,calc(64px + var(--pad)));transform:translateX(-50%);
+ width:max-content;max-width:min(88vw,38em);padding:9px 18px 11px;
+ text-align:center;background:linear-gradient(90deg,#081018ab,#081018e6 20% 80%,#081018ab);
+ border-radius:6px;box-shadow:0 2px 14px #0002;color:var(--ink);
+ font:500 clamp(14px,1.19vw,18px)/1.38 system-ui,sans-serif;text-wrap:balance;
+}
+#conversation b{display:block;color:var(--gold);font:600 .83em/1.6 Cinzel,serif;letter-spacing:.07em}
+#hud:is(.aerial,.fixture) #conversation{display:none}
+@media(max-width:1120px) and (pointer:fine){#conversation{bottom:146px}}
+@media(max-width:700px),(pointer:coarse){
+ #conversation{bottom:calc(226px + env(safe-area-inset-bottom));padding:7px 11px 9px}
+}
+@media(max-height:525px){
+ #conversation{max-width:52vw;bottom:calc(74px + env(safe-area-inset-bottom));padding:5px 12px 7px;font-size:13px}
+}

@@ -1,25 +1,47 @@
 // Two-sided narrow phase on the rendered triangles. Cells are sparse and hold
 // packed (part, face) references, not a second copy of the vertex stream.
-import {Vector3 as V, Triangle} from '../vendor/three.module.js'
+import {Vector3 as V,Triangle,Box3,Matrix4,Ray} from '../vendor/three.module.js'
 import {lakeLevel} from './survey.js'
 const {abs,min,max,floor,ceil,sqrt}=Math
 const key=(x,y,z)=>x+512*(z+512*y)
 const cell=v=>floor(v/8)
 const delta=new V(), centre=new V(), normal=new V(), q=new V(), tri=new Triangle()
-export function collision(parts){
+// The first 36 indices of either pine LOD are its six-sided trunk. Reuse
+// the tree's actual scale and lean. Needles and leaf cards stay flexible.
+function trunks(meshes){
+ const groups=meshes.filter(o=>o.isInstancedMesh&&o.userData.forest)
+ const count=groups.reduce((n,g)=>n+g.count,0)
+ if(!count)return
+ const buffer=new Float32Array(count*14*3),index=new Uint32Array(count*36)
+ const m=new Matrix4(),v=new V()
+ let first=0,n=0
+ for(const mesh of groups){
+  const {attributes:{position},index:faces}=mesh.geometry
+  for(let i=0;i<mesh.count;i++){
+   mesh.getMatrixAt(i,m)
+   for(let j=0;j<14;j++)v.fromBufferAttribute(position,j).applyMatrix4(m).toArray(buffer,(first+j)*3)
+   for(let j=0;j<36;j++)index[n++]=first+faces.getX(j)
+   first+=14
+  }
+ }
+ return {name:'Scots pines',buffer,index,stride:3}
+}
+export function collision(parts,meshes=[]){
+ const wood=trunks(meshes)
+ if(wood)parts=[...parts,wood]
  const cells=new Map()
  let count=0
  for(let part=0;part<parts.length;part++){
-  const {buffer:b,index:f,category}=parts[part]
+  const {buffer:b,index:f,category,stride=12}=parts[part]
   if(category==='framing'||category==='decor')continue
   for(let i=0;i<f.length;i+=3){
-   const a=f[i]*12,c=f[i+1]*12,d=f[i+2]*12
+   const a=f[i]*stride,c=f[i+1]*stride,d=f[i+2]*stride
    const x=min(b[a],b[c],b[d]),X=max(b[a],b[c],b[d])
    const z=min(b[a+2],b[c+2],b[d+2]),Z=max(b[a+2],b[c+2],b[d+2])
    const y=min(b[a+1],b[c+1],b[d+1]),Y=max(b[a+1],b[c+1],b[d+1])
    if(Y<lakeLevel-1||X< -650||x>2150||Z< -690||z>1900)continue
    // Ignore crockery, candle wicks, fire and ornamental relief.
-   if(max(X-x,Y-y,Z-z)<.76||b[a+8]===20||b[a+8]===34)continue
+   if(max(X-x,Y-y,Z-z)<.76||stride===12&&(b[a+8]===20||b[a+8]===34))continue
    const code=(part<<23)|i
    count++
    for(let j=cell(x);j<=cell(X);j++)for(let k=cell(z);k<=cell(Z);k++)for(let l=cell(y);l<=cell(Y);l++){
@@ -29,6 +51,18 @@ export function collision(parts){
    }
   }
  }
+ // All queries share the packed grid and the same inexpensive bounds test.
+ // Only unpack the vertices when a face overlaps the requested interval.
+ function face(code,x0,x1,y0,y1,z0,z1){
+  const part=parts[code>>>23],f=part.index,b=part.buffer,i=code&8388607
+  const stride=part.stride??12
+  const a=f[i]*stride,c=f[i+1]*stride,d=f[i+2]*stride
+  if(min(b[a],b[c],b[d])>x1||max(b[a],b[c],b[d])<x0||
+     min(b[a+1],b[c+1],b[d+1])>y1||max(b[a+1],b[c+1],b[d+1])<y0||
+     min(b[a+2],b[c+2],b[d+2])>z1||max(b[a+2],b[c+2],b[d+2])<z0)return null
+  tri.a.fromArray(b,a);tri.b.fromArray(b,c);tri.c.fromArray(b,d)
+  return part
+ }
  // One query covers the head and seat. Camera queries stop at first contact.
  function check(p,r,lo,hi,stop=false){
   let hit=false
@@ -37,19 +71,16 @@ export function collision(parts){
    const bin=cells.get(key(x,y,z))
    if(!bin)continue
    for(let j=0;j<bin.length;j++){
-    const code=bin[j],part=parts[code>>>23],f=part.index,b=part.buffer,i=code&8388607
-    const a=f[i]*12,c=f[i+1]*12,d=f[i+2]*12
-    if(min(b[a],b[c],b[d])>p.x+r||max(b[a],b[c],b[d])<p.x-r||
-      min(b[a+1],b[c+1],b[d+1])>p.y+hi+r||max(b[a+1],b[c+1],b[d+1])<p.y+lo-r||
-      min(b[a+2],b[c+2],b[d+2])>p.z+r||max(b[a+2],b[c+2],b[d+2])<p.z-r)continue
-    tri.a.fromArray(b,a);tri.b.fromArray(b,c);tri.c.fromArray(b,d)
+    const part=face(bin[j],p.x-r,p.x+r,p.y+lo-r,p.y+hi+r,p.z-r,p.z+r)
+    if(!part)continue
     for(let h=lo;h<=hi;h+=1.1){
      centre.copy(p);centre.y+=h
      tri.closestPointToPoint(centre,q)
      normal.subVectors(centre,q)
      const dist=normal.lengthSq()
-     if(dist>=r*r||dist<1e-12)continue
+     if(dist>=r*r)continue
      if(stop)return part.name
+     if(dist<1e-12)continue
      hit=true
      if(lo===-1.76&&h===lo&&normal.y>.12){
       // For the foot sphere a stair edge lifts rather than pushes back.
@@ -60,8 +91,84 @@ export function collision(parts){
   }
   return hit
  }
- const before=new V(),test=new V()
- function move(p,d,walking=false,heavy=false){
+ // Student sightlines need only a boolean, zero-width result. Visit each
+ // crossed cell once, stopping at the first face between the two eyes.
+ const ray=new Ray()
+ function occluded(start,end){
+  ray.origin.copy(start)
+  const {x:dx,y:dy,z:dz}=ray.direction.subVectors(end,start)
+  const length2=ray.direction.lengthSq()
+  if(!Number.isFinite(length2)||length2<1e-8)return false
+  let x=cell(start.x),y=cell(start.y),z=cell(start.z)
+  const sx=Math.sign(dx),sy=Math.sign(dy),sz=Math.sign(dz)
+  const tx=8/abs(dx),ty=8/abs(dy),tz=8/abs(dz)
+  let X=dx?((x+(dx>0))*8-start.x)/dx:Infinity
+  let Y=dy?((y+(dy>0))*8-start.y)/dy:Infinity
+  let Z=dz?((z+(dz>0))*8-start.z)/dz:Infinity
+  const x0=min(start.x,end.x),x1=max(start.x,end.x)
+  const y0=min(start.y,end.y),y1=max(start.y,end.y)
+  const z0=min(start.z,end.z),z1=max(start.z,end.z)
+  while(true){
+   const bin=cells.get(key(x,y,z))
+   if(bin)for(let j=0;j<bin.length;j++){
+    if(!face(bin[j],x0,x1,y0,y1,z0,z1))continue
+    if(ray.intersectTriangle(tri.a,tri.b,tri.c,false,q)){
+     const d2=q.distanceToSquared(start)
+     if(d2>1e-8&&d2<length2-1e-8)return true
+    }
+   }
+   if(min(X,Y,Z)>=1)return false
+   if(X<=Y&&X<=Z){x+=sx;X+=tx}
+   else if(Y<=Z){y+=sy;Y+=ty}
+   else{z+=sz;Z+=tz}
+  }
+ }
+ // Test the wing or cloth envelope against the rendered triangles. Keep
+ // broad-phase cells in world space and transform only candidate faces.
+ const bounds=new Box3(),frame=new Matrix4()
+ function obstructed(p,rotation,box,visit){
+  frame.makeRotationFromQuaternion(rotation).setPosition(p)
+  bounds.copy(box).applyMatrix4(frame)
+  const lo=bounds.min,hi=bounds.max
+  if(!visit&&lo.y<lakeLevel)return true
+  let hit=false
+  frame.invert()
+  const X=cell(hi.x),Y=cell(hi.y),Z=cell(hi.z)
+  for(let x=cell(lo.x);x<=X;x++)for(let z=cell(lo.z);z<=Z;z++)for(let y=cell(lo.y);y<=Y;y++){
+   const bin=cells.get(key(x,y,z))
+   if(!bin)continue
+   for(let j=0;j<bin.length;j++){
+    if(!face(bin[j],lo.x,hi.x,lo.y,hi.y,lo.z,hi.z))continue
+    tri.a.applyMatrix4(frame);tri.b.applyMatrix4(frame);tri.c.applyMatrix4(frame)
+    if(box.intersectsTriangle(tri)){
+     if(!visit)return true
+     hit=true
+     visit(tri)
+    }
+   }
+  }
+  return hit
+ }
+ const before=new V(),test=new V(),orb=new V()
+ function hullContact(p,shape,stop=true){
+  let hit=false
+  for(const {offset,r} of shape){
+   orb.copy(p).add(offset)
+   if(orb.y<lakeLevel+r){
+    if(stop)return true
+    hit=true
+    p.y+=lakeLevel+r-orb.y+.001
+    orb.y=lakeLevel+r+.001
+   }
+   if(check(orb,r,0,0,stop)){
+    if(stop)return true
+    hit=true
+    p.copy(orb).sub(offset)
+   }
+  }
+  return hit
+ }
+ function move(p,d,walking=false,heavy=false,shape=null){
   const r=heavy?2.18:walking?.93:1.28,lo=heavy?-3.08:walking?-1.76:-1.1,hi=lo+(heavy?4.41:walking?3.31:2.21)
   const n=max(1,ceil(d.length()/.55))
   delta.copy(d).multiplyScalar(1/n)
@@ -76,7 +183,9 @@ export function collision(parts){
    }else p.add(delta)
    p.x=max(-610,min(2100,p.x));p.y=max(lakeLevel+(heavy?5.4:2.8),min(800,p.y));p.z=max(-650,min(1850,p.z))
    for(let j=0;j<4;j++){
-    if(!check(p,r,lo,hi))break
+    const body=check(p,r,lo,hi)
+    const extremity=shape&&hullContact(p,shape,false)
+    if(!body&&!extremity)break
     hit=true
     if(j===3||p.distanceToSquared(before)>1.45){p.copy(before);break}
    }
@@ -103,5 +212,5 @@ export function collision(parts){
   }
   return 1
  }
- return {move,check,boom,count,cells:cells.size}
+ return {move,check,boom,occluded,hullContact,obstructed,count,cells:cells.size}
 }

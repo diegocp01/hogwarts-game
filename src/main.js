@@ -1,3 +1,5 @@
+import {exteriorLayer as exterior} from './shadows.js'
+import {movingStair} from './movingStair.js'
 import {chimney} from './chimney.js'
 import {hutApproach} from './path.js'
 import {hutPoint} from './hutSite.js'
@@ -49,7 +51,7 @@ const worker=startSky()
 const resources=Promise.all([lighting(scene,renderer),loadPortrait()])
 assemble()
 const model=takeParts(),windows=windowField(model,worker)
-const roofs=roofMap(),solid=collision(model),torches=lightField()
+const roofs=roofMap(),torches=lightField()
 const [lights,portrait]=await resources
 const u=lights.uniforms
 u.torches={value:torches}
@@ -79,7 +81,16 @@ for(const {buffer,index,name,category} of model){
  else outdoor.push(mesh)
 }
 const forest=woods(scene,lights),shrubs=heath(scene,lights,model,roofs)
+const solid=collision(model,scene.children)
 for(const mesh of scene.children)if(mesh.isInstancedMesh)outdoor.push(mesh)
+// The upper rooms and their enclosed passages have no exterior sightlines.
+// Keep these objects in the shadow and warm-up passes even when they would
+// be hidden behind intervening walls in the main colour pass.
+// The drum also forms the inner wall of the upper office landing.
+for(const mesh of [...outdoor,...inside]){
+ if(!mesh.name.startsWith('Grand Staircase Tower'))mesh.layers.set(exterior)
+}
+camera.layers.enable(exterior)
 lights.bake()
 const water=lake(scene,renderer,lights,lakeLevel),fire=flamePass(renderer,camera,lights)
 const smoke=chimney(scene,lights),hutAnchor=new T.Vector3(...hutPoint(0,25,0)),pin=new T.Vector3()
@@ -107,13 +118,16 @@ function light(){
 }
 u.dusk.value=.61;u.motion.value=1
 const sound=createSound()
-const inspect=new URLSearchParams(location.search).has('portrait')
+const params=new URLSearchParams(location.search)
+const inspect=params.has('portrait')
  ?(await import('./portrait.js')).inspectRider(canvas,camera,rider,flight):null
 if(!inspect)sound.prepare()
 Object.assign(u,await windows)
 const indoor=roomLighting(scene,lights)
 const ui=inspect?null:controls(flight,sound,light,yes=>aerial=yes,game)
-const params=new URLSearchParams(location.search)
+const landing=inspect?null:movingStair(scene,flight,solid)
+const runBenchmark=params.has('benchmark')&&!inspect&&!params.has('room')&&!params.has('quidditch')
+ ?(await import('./benchmark.js')).benchmark:null
 if(!inspect&&params.has('quidditch'))game.begin()
 else if(!inspect&&params.get('room')==='hut')flight.guide(hutApproach)
 else if(!inspect&&params.has('room'))(await import('./roomViews.js')).startView(flight,params)
@@ -126,12 +140,17 @@ function frame(dt){
   camera.position.set(686,1180*distance,510+765*distance);camera.lookAt(635,0,515);camera.fov=58
   camera.updateProjectionMatrix();rider.root.visible=false;mount.root.visible=false
  }
+ landing?.update(dt,aerial||game.frozen)
  camera.updateMatrixWorld()
  const match=game.update(clock,dt,camera,aerial||!!inspect)
  const p=camera.position,here=zone(s.p)
  indoor.update(p,dt,quality)
  smoke(camera)
- const enclosed=!!interior(p)&&!['Great Hall','Entrance Gallery'].includes(zone(p))
+ const location=interior(p)
+ const enclosed=!!location&&location!=='Great Hall'&&location!=='Entrance Gallery'
+ // At the foot of the stairs the entrance gallery is visible through the arch.
+ if(enclosed&&p.y>21&&!inspect)camera.layers.disable(exterior)
+ else camera.layers.enable(exterior)
  for(const m of inside)m.visible=Math.hypot(p.x-831,p.z-834)<230&&p.y<130
  for(const m of chambers)m.visible=m.geometry.boundingSphere.distanceToPoint(p)<154
  for(const m of stairwell)m.visible=(enclosed||Math.hypot(p.x-838,p.z-733)<85)&&p.y<257
@@ -180,6 +199,7 @@ function loop(now){
 function warmup(){
  const target=new T.WebGLRenderTarget(8,8,{depthTexture:new T.DepthTexture(8,8)})
  const cam=new T.PerspectiveCamera(82,1,.2,18000)
+ cam.layers.enable(exterior)
  cam.position.set(899,13,786);cam.lookAt(825,8,835);cam.updateMatrixWorld()
  students.update(0,.016,cam,s)
  const hidden=[],clipped=[]
@@ -196,8 +216,10 @@ function warmup(){
  target.dispose()
 }
 warmup()
+if(!inspect)sound.open()
 frame(.001)
 document.querySelector('#loading').remove()
 window.flight={lighting:indoor.entries,get quality(){return quality},rider,mount,game,students,scene,camera,renderer,flight,solid,samples,total,forest,shrubs,pass,zone,frame,freeze(value=true){frozen=value},overview(value=true){aerial=value},get clock(){return clock}}
 console.log('Ready',total,performance.now())
 requestAnimationFrame(loop)
+runBenchmark?.(window.flight)
