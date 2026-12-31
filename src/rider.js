@@ -1,6 +1,8 @@
 // Harry in the Quidditch kit from the supplied photographs.
 // Rigid parts share a palette of joint matrices. A separate surface carries
 // the robe from the rider’s shoulders over the broom or the saddle.
+import {batch,pleating} from './loft.js'
+import {orientPalm,gloveSurface,seat,snitchRadius} from './ballContact.js'
 import {shaft,gripAngle,saddle} from './broom.js'
 import {robeClearance} from './flightClearance.js'
 import {shirtMark,twill} from './quidditchKit.js'
@@ -12,7 +14,6 @@ import {lampGLSL} from './lanterns.js'
 const {sin,cos,PI,min,max,sqrt,exp,abs}=Math, tau=2*PI
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 const lerp=(a,b,u)=>a+(b-a)*u
-const pleating=(phi,t)=>.73*sin(7*phi+t*2)+.32*cos(4*phi-t*3.1)
 const cloth=0,gilt=1,leather=2,skin=3,ash=5,mantle=7
 const robe=0x731920,red=0x8a1e22,wine=0x4c101a,ochre=0xe1a049,light=0xfad594,gold=0xe7a846,hide=0x361b16,breeches=0xb19b79
 
@@ -119,8 +120,21 @@ export function embroidery(lights,pose){
     }else if(id==10){
      shine=.35;gloss=120.;sheen=.035;
      c*=.77+.46*smoothstep(-.22,.65,reflect(-v,n).y);
-    }else if(id==3||id==9){
+    }else if(id==3||id==9||id==13){
      shine=.038;gloss=26.;wrap=.34;sheen=.037;
+     #ifdef SQUAD
+      if(id==13){
+       vec2 cell=st*vec2(154.,80.);
+       cell=mat2(.8,.6,-.6,.8)*cell;
+       vec2 grid=floor(cell);
+       float spotChance=hash(grid);
+       float aa=length(fwidth(cell));
+       float spots=1.-smoothstep(.11,.24+.36*aa,length(fract(cell)-.18-.64*vec2(hash(grid+9.),hash(grid+7.))));
+       float cheek=1.-smoothstep(.025,.12,abs(st.y-.34));
+       float pores=hash(floor(cell*5.))-.5;
+       c*=1.+(.086*pores-.208*cheek*spots*step(.83,spotChance))*(1.-smoothstep(.2,1.,aa));
+      }
+     #endif
     }else if(id==4||id==5){
      float w=st.x*106.+3.*sin(st.y*6.+st.x*27.);
      float fiber=(.14*sin(w)+.07*sin(w*3.8))*(1.-smoothstep(.3,4.,fwidth(w)));
@@ -179,7 +193,7 @@ export function embroidery(lights,pose){
     vec3 airy=sky*(.86+.27*n.y)+fire+vec3(.162,.11,.078)*(.8-.69*n.y);
     float sparkle=pow(sat(dot(n,normalize(sun+v))),gloss)*shine;
     vec3 light=airy+direct*lit*sat((facing+wrap)/(1.+wrap));
-    if(id==3||id==9){
+    if(id==3||id==9||id==13){
      // A broader warm response around the terminator on exposed skin.
      light+=direct*lit*vec3(.067,.025,.016)*(1.-smoothstep(.01,.66,abs(facing)));
      light=mix(light,airy+direct*lit*.32,.105);
@@ -193,61 +207,6 @@ export function embroidery(lights,pose){
     gl_FragColor=vec4(color,1.);
    }`
  })
-}
-
-// Make continuous lofts rather than stacking primitives at seams. 'path' is
-// a series of [x,y,z,radius,depth?] sections, with optional pleats.
-export function batch(){
- const p=[],c=[],uv=[],part=[],idx=[]
- let joint=0
- function point(x,y,z,col,id,u,v,lightness=1){
-  p.push(x,y,z);uv.push(u,v);part.push(joint,id)
-  c.push((col>>16)*lightness/255,((col>>8)&255)*lightness/255,(col&255)*lightness/255)
- }
- function quad(a,b,d,e){idx.push(a,b,d,b,e,d)}
- function tube(path,col,id=cloth,n=12,pleat=0,open=false){
-  const start=p.length/3,points=path.map(a=>V(...a))
-  const tangent=V(),u=V(1,0,0),v=V(),q=V()
-  for(let i=0;i<points.length;i++){
-   tangent.subVectors(points[min(i+1,points.length-1)],points[max(0,i-1)]).normalize()
-   if(Math.abs(tangent.dot(u))>.999)u.set(0,0,1)
-   v.crossVectors(tangent,u).normalize()
-   u.crossVectors(v,tangent)
-   const t=i/(points.length-1),a=path[i]
-   for(let j=0;j<n;j++){
-    const phi=tau*j/n
-    const f=pleat*pleating(phi,a[6]??t)
-    q.copy(points[i]).addScaledVector(u,a[3]*cos(phi)*(1+f)).addScaledVector(v,(a[4]??a[3])*sin(phi)*(1+f))
-    point(q.x,q.y,q.z,col,id,j/n,t,(a[5]??1)*(.965+f*1.8))
-    if(i){
-     const k=start+(i-1)*n, m=(j+1)%n
-     quad(k+j,k+m,k+n+j,k+n+m)
-    }
-   }
-  }
-  if(open)return
-  const end=start+(path.length-1)*n
-  for(let j=2;j<n;j++)idx.push(start,start+j,start+j-1,end,end+j-1,end+j)
- }
- function oval(x,y,z,w,h,d,col,id=cloth,n=12,m=8){
-  const path=[]
-  for(let i=0;i<=m;i++){
-   const a=(i/m-.5)*3.132
-   path.push([x,y+h*sin(a),z,w*cos(a),d*cos(a)])
-  }
-  tube(path,col,id,n)
- }
- function mesh(mat,dynamic=false){
-  const g=new T.BufferGeometry()
-  for(const [name,a,k] of [['position',p,3],['dye',c,3],['uv',uv,2],['part',part,2]])g.setAttribute(name,new T.Float32BufferAttribute(a,k))
-  g.setIndex(idx);g.computeVertexNormals()
-  if(dynamic)for(const key of ['position','normal'])g.attributes[key].setUsage(T.DynamicDrawUsage)
-  const obj=new T.Mesh(g,mat)
-  // Skinning changes the rest bounds. Use one conservative rider sphere.
-  g.boundingSphere=new T.Sphere(V(),5.6)
-  return obj
- }
- return {tube,oval,point,quad,mesh,bone(n){joint=n},count:()=>p.length/3}
 }
 
 function makeBroom(mat,random){
@@ -290,7 +249,8 @@ function makeBroom(mat,random){
 }
 
 function makeUniform(mat){
- const {bone,tube,oval,mesh}=batch()
+ const parts=batch(),{bone,tube,oval,mesh}=parts
+ let grasp
  bone(13)
  oval(0,.12,0,.437,.287,.317,breeches)
  tube([[0,.365,0,.42,.34],[0,.20,0,.50,.36],[0,.066,0,.53,.362]],robe,cloth,28,.039)
@@ -365,12 +325,15 @@ function makeUniform(mat){
    oval(s*r,y-.018,0,.012,.014,.014,0xb78248,gilt,7,4)
   }
   bone(base+2)
-  oval(0,.058,0,.114,.133,.105,hide,leather)
-  for(let j=-1;j<=2;j++){
-   const z=(j-.5)*.057
-   tube([[-.011,.07,z,.032],[.086,.071,z,.037],[.114,-.024,z,.034],[.063,-.087,z,.032],[-.002,-.098,z,.028]],0x452319,leather,7)
+  if(s>0)grasp=gloveSurface(parts,snitchRadius)
+  else{
+   oval(0,.058,0,.114,.133,.105,hide,leather)
+   for(let j=-1;j<=2;j++){
+    const z=(j-.5)*.057
+    tube([[-.011,.07,z,.032],[.086,.071,z,.037],[.114,-.024,z,.034],[.063,-.087,z,.032],[-.002,-.098,z,.028]],0x452319,leather,7)
+   }
+   tube([[-.042,.138,-.06,.055],[-.097,.067,-.079,.051],[-.096,-.034,-.069,.047],[-.066,-.066,-.046,.039]],hide,leather,9)
   }
-  tube([[-.042,.138,-.06,.055],[-.097,.067,-.079,.051],[-.096,-.034,-.069,.047],[-.066,-.066,-.046,.039]],hide,leather,9)
   bone(base+3)
   tube([[0,.16,0,.122],[0,.029,0,.232],[0,-.274,0,.236],[0,-.53,0,.214],[0,-.8,0,.183],[0,-1.03,0,.155],[0,-1.13,0,.157],[0,-1.228,0,.146],[0,-1.323,0,.079]],breeches,cloth,20,.035)
   bone(base+4)
@@ -386,7 +349,7 @@ function makeUniform(mat){
    tube([[0,y,.173,.105,.082-j*.048],[0,y,.113,.142,.114-j*.068],[0,y,-.103,.15,.121-j*.084],[0,y-.022,-.309,.159,.099-j*.063],[0,y-.032,-.481,.117,.076-j*.042],[0,y-.032,-.534,.051,.037-j*.018]],j?0x251d24:0x502a1f,leather,16)
   }
  }
- return mesh(mat)
+ return {body:mesh(mat),grasp}
 }
 
 function makeRobe(mat){
@@ -484,7 +447,7 @@ export function makeRider(lights,portrait){
  mat.defaultAttributeValues.lift=[0]
  let seed=1951
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
- const broom=makeBroom(mat,random),rider=makeUniform(mat),tails=makeRobe(mat)
+ const broom=makeBroom(mat,random),{body:rider,grasp}=makeUniform(mat),tails=makeRobe(mat)
  const head=new T.Mesh(portrait.geo,[mat,clearGlass(mat)])
  head.name='Harry • Blender portrait'
  root.name='Harry Potter'
@@ -513,7 +476,8 @@ export function makeRider(lights,portrait){
   if(reach>L+M)pose[index+1].scale(tmp.set(1,(reach-L)/M,1))
  }
  let wind=-1,bankLag=0,stride=0,flutter=0
- function update(t,dt,{speed=0,bank=0,pitch=0,walk=false,heavy=false,glance=0,reach=0,eyeTarget,brace=0,sway=0}={},world){
+ function update(t,dt,{speed=0,bank=0,pitch=0,walk=false,heavy=false,glance=0,reach=0,curl=0,shock=0,eyeTarget,brace=0,sway=0}={},world){
+  grasp(rider,walk||heavy?0:reach,curl)
   const pace=Math.abs(speed),gait=walk?min(1,pace/4):0
   const target=walk?.025:min(1,.18+pace/83)
   wind=wind<0?target:lerp(wind,target,1-exp(-dt*5.8))
@@ -542,7 +506,8 @@ export function makeRider(lights,portrait){
    if(walk){
     const sway=s*gait*cos(stride)
     end.set(s*.652,-.183+bob+.134*sway*sway,.53*sway-.116)
-    rotate(base+2,.18,s*1.4,0,end)
+    if(s>0)orientPalm(pose[base+2],end,0,0,snitchRadius)
+    else rotate(base+2,.18,s*1.4,0,end)
    }else{
     const z=heavy?-.973:-1.48+.15*s+.154*turn
     end.set(heavy?s*.273:0,(heavy?.36:shaft(z))+.022,z)
@@ -551,8 +516,9 @@ export function makeRider(lights,portrait){
      end.lerp(tmp.set(.767,.11,-.694),free)
      end.x+=.158*sin(PI*free)
     }
-    if(s===1&&reach)end.lerp(tmp.set(.87,.91,-2.19),reach)
-    rotate(base+2,heavy?-.249:gripAngle(z)*(s===1?1-reach:1),0,s*.57+(s===1?1.48*reach:0),end)
+    if(s===1&&reach)end.lerp(tmp.set(.87,.91-.62*shock,-2.19+shock),reach)
+    if(s>0)orientPalm(pose[base+2],end,heavy?-.249:gripAngle(z),heavy?0:reach,snitchRadius)
+    else rotate(base+2,heavy?-.249:gripAngle(z),0,s*.57,end)
    }
    limb(base,origin,end,.81,.816,s*.91,-.253,1)
    origin.set(s*(walk||heavy?.251:.302),.113+bob,0)
@@ -573,6 +539,9 @@ export function makeRider(lights,portrait){
   return out.set(0,.333,0).applyMatrix4(pose[2]).applyQuaternion(root.quaternion).add(root.position)
  }
  function reflect(inLake){head.geometry=inLake?portrait.lake:portrait.geo}
- function glove(out){return out.set(-.036,-.055,-.054).applyMatrix4(pose[10]).applyQuaternion(root.quaternion).add(root.position)}
+ function glove(out,normal){
+  normal?.set(0,1,0).transformDirection(pose[10]).applyQuaternion(root.quaternion)
+  return seat(out,pose[10],snitchRadius).applyQuaternion(root.quaternion).add(root.position)
+ }
  return {root,update,focus,reflect,glove}
 }

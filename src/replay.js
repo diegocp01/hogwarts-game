@@ -2,11 +2,11 @@ import {Vector3 as V,Quaternion} from '../vendor/three.module.js'
 // A bounded transform history. Replaying it never advances the AI or runs
 // collision, audio events or scoring twice. Local pitch space for the team,
 // world transforms for Harry so even the spring and hover offsets are kept.
-function actor(id){return {id,p:new V(),yaw:0,pitch:0,bank:0,reach:0,tuck:0,sway:0}}
+function actor(id){return {id,p:new V(),yaw:0,pitch:0,bank:0,reach:0,curl:0,shock:0,tuck:0,sway:0}}
 export function snapshot(){
  return {clock:0,time:0,hero:{p:new V(),q:new Quaternion(),bank:0,pitch:0,speed:0,reach:0,brace:0,sway:0},
   players:Array.from({length:13},(_,i)=>actor(i)),balls:[new V(),new V(),new V()],
-  snitch:new V(),score:[0,0]}
+  axis:new V(0,1,0),carrier:-1,spin:0,snitch:new V(),score:[0,0]}
 }
 export function record(out,match,clock,body,state,target){
  out.clock=clock;out.time=match.time
@@ -14,8 +14,10 @@ export function record(out,match,clock,body,state,target){
  for(const k of ['bank','pitch','speed','reach','brace','sway'])out.hero[k]=state[k]||0
  for(const p of match.players){
   const b=out.players[p.id]
-  b.p.copy(p.p);b.yaw=p.yaw;b.pitch=p.pitch;b.bank=p.bank;b.reach=p.reach;b.tuck=p.tuck;b.sway=p.sway
+  b.p.copy(p.p);b.yaw=p.yaw;b.pitch=p.pitch;b.bank=p.bank;b.reach=Math.max(p.present||0,p.reach);b.curl=p.curl;b.shock=p.shock;b.tuck=p.tuck;b.sway=p.sway
  }
+ out.axis.copy(match.axis)
+ out.carrier=match.carrier;out.spin=match.spin
  out.balls[0].copy(match.quaffle)
  for(let i=0;i<2;i++){
   out.balls[i+1].copy(match.iron[i].p)
@@ -46,9 +48,12 @@ export function tape(){
   for(let n=0;n<a.players.length;n++){
    const p=a.players[n],q=b.players[n],r=out.players[n]
    r.p.lerpVectors(p.p,q.p,u)
-   for(const k of ['yaw','pitch','bank','reach','tuck','sway'])r[k]=mix(p[k],q[k])
+   for(const k of ['yaw','pitch','bank','reach','tuck','sway','curl','shock'])r[k]=mix(p[k],q[k])
   }
   for(let n=0;n<3;n++)out.balls[n].lerpVectors(a.balls[n],b.balls[n],u)
+  out.axis.lerpVectors(a.axis,b.axis,u).normalize()
+  out.spin=mix(a.spin,b.spin)
+  out.carrier=a.carrier===b.carrier||u===0?a.carrier:u===1?b.carrier:-1
   out.snitch.lerpVectors(a.snitch,b.snitch,u)
   for(let n=0;n<2;n++)out.score[n]=(u<1?a:b).score[n]
   return out

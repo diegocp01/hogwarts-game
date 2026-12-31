@@ -2,6 +2,7 @@
 // -Z points to the nose. The shaft stays below the leather until it has
 // cleared the front of the seat, then sweeps up between the knees.
 import {Vector3 as V,MathUtils as M,Quaternion,Euler,Matrix4} from '../vendor/three.module.js'
+import {orientPalm,quaffleRadius,snitchRadius} from './ballContact.js'
 export const shaft=z=>-.46+.713*M.smoothstep(-z,.39,1.84)+.314*M.smoothstep(-z,1.84,3.31)
 export const gripAngle=z=>Math.atan2(shaft(z-.005)-shaft(z+.005),.01)
 export const gripZ=side=>side<0?-1.68:-1.34
@@ -65,7 +66,7 @@ export function riderRig(){
   bone(index+1,joint,wrist)
  }
  function solvePose(p){
-  const reach=p.reach,beater=p.id%6>=4
+  const reach=max(p.reach,p.present||0),beater=p.id%6>=4
   const base=frames[0],body=frames[1]
   base.makeRotationFromEuler(angles.set(p.pitch,p.yaw,p.bank,'YXZ')).setPosition(p.p)
   body.makeRotationFromEuler(angles.set(-p.tuck,.056*p.bank,p.sway,'YXZ'))
@@ -80,14 +81,16 @@ export function riderRig(){
    if(side>0){
     if(beater)wrist.set(.936+.312*k,.434+.481*k,-1.307-.416*k)
     else{
-     wrist.lerp(tmp.set(.869,1.038,-2.134),k)
+     const shock=p.shock||0
+     wrist.lerp(tmp.set(.869,1.038-shock*.63,-2.134+shock),k)
      wrist.x+=.213*sin(k*Math.PI)
     }
    }
    solve(i,side)
    if(beater&&side>0)angles.set(1.14-.73*k,-.33-.45*k,-.35,'YXZ')
    else angles.set(gripAngle(z)*(1-k),0,side*.21+k*1.43,'XYZ')
-   frames[i+2].makeRotationFromEuler(angles).setPosition(wrist)
+   if(side===1&&!beater)orientPalm(frames[i+2],wrist,gripAngle(z),k,p.id===12?snitchRadius:quaffleRadius)
+   else frames[i+2].makeRotationFromEuler(angles).setPosition(wrist)
   }
   for(let j=1;j<rows;j++)frames[j].premultiply(base)
   return frames

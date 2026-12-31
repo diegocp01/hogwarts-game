@@ -269,3 +269,13 @@ Also, on the video, I like that it looks like a trailer and it also looks like a
 ```text
 i like the video but the hypogrif is fucked up, the texture , the color everything, here some refrence images, rebuild it in blneder, us eth evoyager gpus and add those parts to the video where the hypogriff shows up
 ```
+
+```text
+Nice, we're almost there. The only thing left, and again you can keep using the GPUs if you want, the only thing left is the physics of the Quidditch ball, both the big ball and the little gold ball. When they grab it in their hands, it's like it traspasa. It's like there's no physics between the hand and the ball, kind of like the ball merges with the hand. I think that's pretty much it  So fix it and edit those parts of the video or remake the video, whatever you want.
+
+Once you're done, PR with everything that is uncommitted locally.
+```
+
+```text
+Also some problems here, like the ball is the incorrect color and the face is just looks like plastilina. Here is a reference image of the ball's color and texture, Also for the little gold one.
+```

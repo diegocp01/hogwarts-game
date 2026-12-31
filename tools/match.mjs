@@ -104,7 +104,7 @@ function checkRig(p){
    two.setFromMatrixPosition(frames[i+1])
    assert.ok(one.distanceTo(two)<1e-6,'Disconnected elbow or wrist')
   }
-  if(side<0||p.reach===0&&p.id%6<4){
+  if(side<0||p.reach===0&&!p.present&&p.id%6<4){
    const z=gripZ(side)
    one.set(0,shaft(z),z).applyMatrix4(frames[0])
    two.setFromMatrixPosition(wrist)

@@ -1,6 +1,10 @@
+import {teamFace} from './teamFaces.js'
+import {quaffle} from './matchBalls.js'
 import * as T from 'three'
+import {seat,gloveSurface,quaffleRadius,snitchRadius} from './ballContact.js'
 import {riderRig,shaft,saddle,upper,lower,rows} from './broom.js'
-import {batch,embroidery} from './rider.js'
+import {batch} from './loft.js'
+import {embroidery} from './rider.js'
 const {sin,cos,PI}=Math
 export function squad(scene,lights){
  const root=new T.Group()
@@ -15,7 +19,7 @@ export function squad(scene,lights){
  material.uniforms.tempo={value:0}
  material.defaultAttributeValues.shut=[0,0,0]
  material.defaultAttributeValues.lift=[0]
- const {bone,tube,oval,mesh,point,quad,count}=batch()
+ const hands=[],parts=batch(),{bone,tube,oval,mesh,point,quad,count}=parts
  const skin=[0xae6140,0xd48a5f,0x874528,0xe8ae83,0xb56940,0x8b4b34,0xdf9b71]
  const hair=[0x311c16,0x201312,0x864127,0xb6813f,0x241716,0x502819,0x382220]
  const boot=0x301819,tan=0x774123
@@ -50,22 +54,7 @@ export function squad(scene,lights){
   bone(i+16*8)
   const h=1.848+(i%3)*.034
   if(i===12)vesper({oval,tube},h)
-  else{
-   oval(0,h,-.924,.343,.416,.356,face,3,22,14)
-   oval(0,h+.13,-.876,.38,.37,.394,locks,4,18,11)
-   oval(0,h+.038,-.71,.344,.338,.228,locks,4)
-   for(let j=0;j<10;j++){
-    const a=j*.628
-    oval(.269*cos(a),h+.29+.075*sin(6*a),-.9+.281*sin(a),.116,.159,.119,locks,4,9,6)
-   }
-   oval(0,h-.042,-1.256,.055,.077,.068,face,3)
-   if(i%4===0)tube([[0,h+.2,-.63,.138],[0,h+.23,-.29,.12],[.07,h+.17,.36,.067],[.124,h+.03,.58,.018]],locks,12,12,.08)
-   for(const s of [-1,1]){
-    oval(.329*s,h-.022,-.887,.058,.097,.078,face,3)
-    oval(.139*s,h+.01,-1.241,.04,.021,.015,0x241819)
-    tube([[0,h-.183,-1.252,.011],[s*.087,h-.168,-1.219,.005]],0x743529,3)
-   }
-  }
+  else teamFace(parts,h,face,locks,i)
   bone(i+16)
   // Shoulder braid, laced placket and the small house shield.
   tube([[0,1.3,-1.105,.127],[0,1.12,-1.012,.085],[0,.844,-.874,.038]],green?0x103a34:0x682018,0,17)
@@ -94,12 +83,15 @@ export function squad(scene,lights){
     oval(r*s,y-.022,0,.018,.018,.018,0xd69c46,1,7,4)
    }
    bone(i+16*(arm+2))
-   oval(s*.064,.042,0,.108,.115,.136,0x492219,2,16)
-   for(let j=0;j<4;j++){
-    const z=(j-1.5)*.062
-    tube([[.115*s,.04,z,.031],[.066*s,.104,z,.034],[-.045*s,.107,z,.034],[-.109*s,.047,z,.032],[-.103*s,-.031,z,.028],[-.047*s,-.079,z,.021]],0x5d3421,2,9)
+   if(s>0&&!beater)hands[i]=gloveSurface(parts,i===12?snitchRadius:quaffleRadius)
+   else{
+    oval(s*.064,.042,0,.108,.115,.136,0x492219,2,16)
+    for(let j=0;j<4;j++){
+     const z=(j-1.5)*.062
+     tube([[.115*s,.04,z,.031],[.066*s,.104,z,.034],[-.045*s,.107,z,.034],[-.109*s,.047,z,.032],[-.103*s,-.031,z,.028],[-.047*s,-.079,z,.021]],0x5d3421,2,9)
+    }
+    tube([[.089*s,.028,-.072,.046],[.084*s,-.049,-.088,.046],[.01*s,-.106,-.086,.037],[-.065*s,-.088,-.071,.03]],boot,2,10)
    }
-   tube([[.089*s,.028,-.072,.046],[.084*s,-.049,-.088,.046],[.01*s,-.106,-.086,.037],[-.065*s,-.088,-.071,.03]],boot,2,10)
    if(s>0&&beater)tube([[0,0,.209,.051],[0,0,-.36,.067],[0,0,-1.16,.154],[0,0,-1.29,.129]],tan,5,14)
    // Hips and soles are fixed in the saddle frame. Knees flank the
    // swept handle and boots sit on the horizontal bars of the stirrups.
@@ -127,24 +119,26 @@ export function squad(scene,lights){
  const team=mesh(material)
  team.frustumCulled=false;team.name='13 riders • 1 draw'
  root.add(team)
- // The two iron balls and the leather Quaffle share the riders' joint palette.
+ const leather=quaffle(),up=new T.Vector3(0,1,0)
+ root.add(leather)
+ // The two iron balls share the riders’ joint palette.
  const balls=batch()
- for(let i=0;i<3;i++){
+ for(let i=1;i<3;i++){
   balls.bone(13+i)
-  const r=i?.49:.69
-  balls.oval(0,0,0,r,r,r,i?0x271e25:0xe32610,i?1:2,22,14)
+  const r=.49
+  balls.oval(0,0,0,r,r,r,0x271e25,1,22,14)
   for(let j=0;j<3;j++){
    const a=j*PI/3,path=[]
    for(let k=0;k<=28;k++){
     const b=k*PI/14
     path.push([r*sin(b)*cos(a),r*cos(b),r*sin(a)*sin(b),.023])
    }
-   balls.tube(path,i?0x50474c:0xf59b49,i?1:2,5)
+   balls.tube(path,0x50474c,1,5)
   }
  }
  const orbs=balls.mesh(material)
  orbs.frustumCulled=false;root.add(orbs)
- const spin=new T.Matrix4(),glovePose=new T.Matrix4()
+ const spin=new T.Matrix4(),glovePose=new T.Matrix4(),held=new T.Vector3()
  function update(frame,show){
   root.visible=show
   if(!show)return
@@ -152,15 +146,27 @@ export function squad(scene,lights){
   for(const p of frame.players){
    const parts=solve(p)
    for(let j=0;j<rows;j++)parts[j].toArray(palette,(j*16+p.id)*16)
+   hands[p.id]?.(team,p.reach,p.curl)
    if(p.id===12)glovePose.copy(parts[7])
+   // Interpolating two ball centres cuts through the arc of a turning
+   // hand. Re-evaluate the constraint on the interpolated skeleton.
+   if(p.id===frame.carrier){
+    seat(held,parts[7],quaffleRadius)
+    leather.material.uniforms.palm.value.set(0,1,0).transformDirection(parts[7]).transformDirection(root.matrixWorld)
+   }
   }
-  for(let i=0;i<3;i++){
-   spin.makeRotationZ(frame.clock*(i?8:3)).setPosition(frame.balls[i]).toArray(palette,(13+i)*16)
+  leather.position.copy(frame.carrier>=0?held:frame.balls[0])
+  leather.quaternion.setFromUnitVectors(up,frame.axis)
+  leather.rotateY(frame.spin)
+  leather.material.uniforms.held.value=frame.carrier>=0?1:0
+  for(let i=1;i<3;i++){
+   spin.makeRotationZ(frame.clock*8).setPosition(frame.balls[i]).toArray(palette,(13+i)*16)
   }
   joints.needsUpdate=true
  }
- function glove(out){
-  return out.set(-.058,.033,-.15).applyMatrix4(glovePose).applyMatrix4(root.matrixWorld)
+ function glove(out,normal){
+  normal.set(0,1,0).transformDirection(glovePose).transformDirection(root.matrixWorld)
+  return seat(out,glovePose,snitchRadius).applyMatrix4(root.matrixWorld)
  }
  root.updateMatrixWorld()
  return {update,glove}

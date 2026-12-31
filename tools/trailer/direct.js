@@ -51,11 +51,16 @@ const reel=[
  }),
  fly('bank',4.5,5.3,1,eyrie,u=>follow([mix(-7,2,u),mix(7,4,u),mix(19,27,u)],[0,-1,-4],54,s.bank*.42)),
  fly('pitch',2.6,42.5,1.24,traverse,u=>{hide();aim(v(...field(219-84*u,178-26*u,71-25*u)),v(...field(12,73,-3)),53,-.065*(1-u))}),
- fly('teams',3.6,1.54,1,'match',u=>{
-  const p=game.sim.players[3].p
-  const eye=v(...field(p.x-12+38*u,p.y+2+7*u,p.z+10+15*u))
-  const lead=v(...field(p.x-1-20*u,p.y+.5,p.z-15*u))
-  aim(eye,lead,53,-.055+.09*u)
+ fly('teams',3.6,1.105,1,'match',u=>{
+  // Track the receiving side of the glove. Follow the ball into the pass
+  // before widening to the hoops, using the actual simulated centres.
+  const p=game.sim.players[3].p,ball=game.sim.quaffle
+  const orbit=smooth(u,.04,.4),d=smooth(u,.31,.72)
+  const eye=v(...field(p.x-5.21+4.85*orbit+14*d,p.y+1.16+7.4*d,p.z-5.12-12*d))
+  const lead=v(...field(p.x-1.44-12*d,p.y+1.09+1.7*d,p.z-.46-6*d))
+  const target=v(...field(ball.x,ball.y,ball.z))
+  lead.lerp(target,smooth(u,.085,.14)*(.15+.53*smooth(u,.355,.477))*(1-smooth(u,.5,.7)))
+  aim(eye,lead,47+11*d,-.031+.094*u)
  }),
  fly('pursuit',3.6,8.7,1,'match',()=>{}),
  fly('chase',3.2,14.5,1,'match',()=>{}),
@@ -214,7 +219,7 @@ function decorate(c,shot,t,now){
   for(const [key,col] of [[0,'#20182100'],[.15,'#651b27e8'],[.44,'#431122ed'],[.56,'#0a322dec'],[.85,'#12473de8'],[1,'#0a232900']])panel.addColorStop(key,col)
   c.fillStyle=panel;c.fillRect(-525,-49,1050,98)
   rule(0,-49,505);rule(0,49,505)
-  lettering('Gryffindor',-265,13,40,3,white);lettering('Slytherin',262,13,40,3,white)
+  lettering('Gryffindor',-301,13,40,3,white);lettering('Slytherin',301,13,40,3,white)
   star(0,0,9+8*flash)
   c.shadowBlur=flash*42*aspect;c.shadowColor=gold
   lettering(String(red),-79,18,54+flash*11,0,gold);lettering(String(green),79,18,54,0,gold)

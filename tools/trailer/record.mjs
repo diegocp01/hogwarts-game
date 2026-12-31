@@ -15,7 +15,9 @@ const mountCut=process.argv.includes('--mount-cut')
 if(mountCut&&(first!==7||last!==8||preview))throw Error('Use FIRST=7 LAST=8 for --mount-cut')
 const movie='part-'+first+'.mp4'
 const width=Number(process.env.WIDTH)||(preview?864:3840),height=width*9/16
-const dir=preview?'preview':'out'
+const matchCut=process.argv.includes('--match-cut')
+if(matchCut&&(first!==10||last!==13||preview||mountCut))throw Error('Use FIRST=10 LAST=13 for --match-cut')
+const dir=matchCut?'match':preview?'preview':'out'
 await mkdir(dir,{recursive:true})
 const mime={'.mp3':'audio/mpeg','.html':'text/html','.js':'text/javascript','.webp':'image/webp','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2','.bin':'application/octet-stream'}
 let ff,frames=0
@@ -27,7 +29,7 @@ const server=createServer(async(req,res)=>{
    const chunks=[]
    for await(const chunk of req)chunks.push(chunk)
    const buf=Buffer.concat(chunks)
-   if(preview)await writeFile(dir+'/'+path+'.jpg',buf)
+   if(preview||matchCut)await writeFile(dir+'/'+path+'.jpg',buf)
    else if(!ff.stdin.write(buf))await once(ff.stdin,'drain')
    frames++
    res.writeHead(204);res.end()
@@ -58,12 +60,12 @@ try{
  await page.waitForFunction(()=>window.flight,null,{timeout:90000})
  await page.evaluate(async()=>{await import('/direct.js')})
  const fps=await page.evaluate(()=>reel.fps)
- if(!preview){
+ if(!preview&&!matchCut){
   ff=spawn(process.env.FF||'ffmpeg',('-y -hide_banner -loglevel error -f image2pipe -c:v mjpeg -framerate '+fps+' -i - -vf scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p -colorspace bt709 -color_trc bt709 -color_primaries bt709 '+(local?'-c:v h264_videotoolbox -b:v 60M':'-c:v h264_nvenc -preset p6 -rc vbr -cq 16 -b:v 48M -maxrate 85M -bufsize 110M -spatial-aq 1 -temporal-aq 1')+' -movflags +faststart '+movie).split(' '),{stdio:['pipe','inherit','inherit']})
   ff.stdin.on('error',e=>console.error(e.message))
  }
  const start=Date.now()
- const data=await page.evaluate(async ({preview,first,last,mountCut})=>{
+ const data=await page.evaluate(async ({preview,first,last,mountCut,matchCut})=>{
   const {reel:shots,out,fps,begin,tick,events,info}=window.reel
   let sent=Promise.resolve(),n=0,expected=0
   for(const [i,shot] of shots.entries()){
@@ -71,7 +73,11 @@ try{
    await begin(i)
    const count=Math.round(shot.seconds*fps)
    if(i<first){for(let k=0;k<count;k++)tick(false);continue}
-   const from=mountCut&&i===7?4:0,to=mountCut&&i===8?47:count
+   let from=mountCut&&i===7?4:0,to=mountCut&&i===8?47:count
+   if(matchCut){
+    // Same source intervals as edit.py (teams 1070 and replay 1398).
+    ;[from,to]=i===10?[2,79]:i===13?[18,123]:[0,0]
+   }
    expected+=preview?4:to-from
    const snaps=[.04,.34,.66,.95].map(t=>Math.floor(count*t))
    for(let j=0;j<count;j++){
@@ -83,7 +89,7 @@ try{
     await sent
     const body=await image
     if(!body)throw Error('Empty buffer')
-    const path=String(i).padStart(2,'0')+'-'+shot.name+'-'+snaps.indexOf(j)
+    const path=matchCut?shot.name+'-'+String(j-from).padStart(4,'0'):String(i).padStart(2,'0')+'-'+shot.name+'-'+snaps.indexOf(j)
     sent=fetch('/'+path,{method:'POST',body}).then(r=>{if(!r.ok)throw Error('Upload failed')})
     n++
    }
@@ -91,7 +97,7 @@ try{
   }
   await sent
   return {n,expected,events,length:info().time}
- },{preview,first,last,mountCut})
+ },{preview,first,last,mountCut,matchCut})
  console.log('FRAMES',frames,'SECONDS',(Date.now()-start)/1000)
  if(ff){
   const closed=once(ff,'close')

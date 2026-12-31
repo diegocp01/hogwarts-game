@@ -14,7 +14,7 @@ function forward(yaw,pitch,out){
 export function pilot(camera,rider,world,mount){
  const clearance=flightClearance()
  const p=new V(),dir=new V(),v=new V(),eye=new V(),arm=new V(),previous=new V(),look=new V()
- const keys=new Set(),stick={x:0,y:0,thrust:0,strafe:0},state={p,keys,stick,speed:0,reach:0,spread:0,bank:0,pitch:0,yaw:0,walk:false,heavy:false,beat:false,phase:0,glide:0,fold:0,contacts:0,auto:null,clock:0}
+ const keys=new Set(),stick={x:0,y:0,thrust:0,strafe:0},state={p,keys,stick,speed:0,reach:0,bank:0,pitch:0,yaw:0,walk:false,heavy:false,beat:false,phase:0,glide:0,fold:0,contacts:0,auto:null,clock:0}
  let tilt=0,steer=0,vert=0,slide=0,yaw=0,pitch=0,roll=0,boom=1,zoom=1,sweep=0,bias=0,follow=1,match=0,mountRatio=0,walkRatio=0,eyeLift=1,groundRush=0
  const impact=impacts(state),step=new V()
  const bodyPitch=()=>state.pitch*.76+M.clamp(vert*.003,-.08,.08)
@@ -23,7 +23,7 @@ export function pilot(camera,rider,world,mount){
   impact.reset()
   state.landing?.cancel()
   const path=track(nodes)
-  state.auto=path;state.braking=false;state.reach=state.spread=0;state.clock=0;state.walk=false;state.heavy=nodes===eyrie;state.first=false;state.lock=false;state.fold=0;state.phase=0;state.glide=0;state.contacts=0;mountRatio=+state.heavy;walkRatio=0
+  state.auto=path;state.braking=false;state.reach=state.curl=state.shock=0;state.clock=0;state.walk=false;state.heavy=nodes===eyrie;state.first=false;state.lock=false;state.fold=0;state.phase=0;state.glide=0;state.contacts=0;mountRatio=+state.heavy;walkRatio=0
   path.at(0,p);path.at(.1,v).sub(p).normalize()
   yaw=state.yaw=atan2(-v.x,-v.z);pitch=state.pitch=Math.asin(v.y)
   sweep=nodes===eyrie?.505:nodes[0][0]===1730?1:0;bias=sweep;state.glance=+(sweep===1);follow=1;state.speed=nodes[0][3];tilt=steer=vert=slide=state.bank=roll=0;boom=zoom=eyeLift=1;groundRush=0

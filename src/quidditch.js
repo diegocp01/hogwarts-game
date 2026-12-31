@@ -1,6 +1,7 @@
 // The simulation uses axes along and across the pitch. A unit is 0.353 m.
 // Nothing here depends on a renderer. Both the live game and tests step it.
-import {balance} from './broom.js'
+import {seat,guard,give,quaffleRadius} from './ballContact.js'
+import {balance,riderRig} from './broom.js'
 import {Vector3 as V,MathUtils as M} from '../vendor/three.module.js'
 const {sin,cos,min,max,abs,hypot,atan2}=Math
 export const hoops=[[82.5,-19],[92.5,0],[87.5,19]]
@@ -21,7 +22,7 @@ export function fixture(seed=317,competitive=true){
  function add(team,role,lane,x,y,z){
   const dir=team?1:-1,id=players.length
   players.push({name:names[id],role,id,dir,lane,team,p:v(x,y,z),v:v(),goal:v(x,y,z),
-   yaw:-dir*Math.PI/2,pitch:0,bank:0,rollRate:0,tuck:0,tuckRate:0,sway:0,swayRate:0,reach:0,stun:0,phase:random()*6.28,pace:38+random()*6})
+   yaw:-dir*Math.PI/2,pitch:0,bank:0,rollRate:0,tuck:0,tuckRate:0,sway:0,swayRate:0,reach:0,present:0,curl:0,shock:0,stun:0,phase:random()*6.28,pace:38+random()*6})
  }
  for(const side of [0,1]){
   const k=side?-1:1
@@ -33,7 +34,19 @@ export function fixture(seed=317,competitive=true){
  const rival=players[12]
  rival.yaw=Math.PI/2
  const snitch=v(68,87,2),velocity=v(-65,0,0),gate=v(-135,89,22)
- const quaffle=v(),throwFrom=v(),throwTo=v()
+ const quaffle=v(),throwFrom=v(),throwTo=v(),arrival=v(),contact=v(),normal=v(),previous=v(),incoming=v()
+ // Team tactics use the passer's lane and planned parabola. Keep that
+ // reference independent of the hand solution, or a bank feeds back into
+ // steering and changes every subsequent decision in a seeded match.
+ const lanePoint=v(),laneStart=v(),axis=v(0,1,0),released=v()
+ function laneOf(p){lanePoint.set(p.p.x+p.dir*1.34,p.p.y+.84,p.p.z)}
+ const solve=riderRig()
+ let pickup=0,impactSpeed=0,passer=-1,spin=0
+ function palm(p){
+  const wrist=solve(p)[7]
+  normal.set(0,1,0).transformDirection(wrist)
+  seat(contact,wrist,quaffleRadius)
+ }
  const iron=[-1,1].map(k=>({p:v(k*15,73,k*34),v:v(),team:+(k<0),time:0,target:k>0?8:2}))
  let owner=2,intended=0,side=0,carry=0,air=0,duration=0,shot=false,passCount=0,goalIndex=1
  let time=0,winner=-1,evade=0,escape=0,number=0,drift=random()*5,breakTime=0,breakSide=0,breakLift=0
@@ -85,6 +98,16 @@ export function fixture(seed=317,competitive=true){
    const a=force.lengthSq()
    if(a<121&&a>.0001)wish.addScaledVector(force,(11-Math.sqrt(a))*4/Math.sqrt(a))
   }
+  // A head-on defender has to clear the extended hand as well as the
+  // broom. Anticipate the closest approach and slip past the carrier.
+  if(owner>=0&&p.id!==owner&&p.role!=='beater'&&p!==rival&&p.reach<.2&&p.p.distanceToSquared(quaffle)<225){
+   const relative=tmp.subVectors(p.v,players[owner].v)
+   force.set(0,-.166,0).applyMatrix4(solve(p)[7]).sub(quaffle)
+   const until=M.clamp(-force.dot(relative)/max(1,relative.lengthSq()),0,.14)
+   force.addScaledVector(relative,until)
+   const miss=force.length()
+   if(miss<1.12&&miss>.001)wish.addScaledVector(force,42*(1.12-miss)/miss)
+  }
   p.stun=max(0,p.stun-dt)
   if(p.stun>0)wish.multiplyScalar(.17)
   const vx=p.v.x,vz=p.v.z
@@ -101,6 +124,11 @@ export function fixture(seed=317,competitive=true){
   for(const p of players){
    const {dir,lane,phase,goal,team,id}=p
    const attacking=team===side
+   if(id!==owner){
+    p.present=max(p.reach,p.present-dt*5)
+    p.shock*=Math.exp(-dt*23)
+    p.curl=max(0,p.curl-dt*24)
+   }
    let cap=p.pace,k=2.9
    if(p===rival){
     const dist=snitch.distanceTo(p.p)
@@ -113,7 +141,7 @@ export function fixture(seed=317,competitive=true){
     p.reach=M.damp(p.reach,1-M.smoothstep(dist,4,17),10,dt)
    }else if(p.role==='keeper'){
     const save=shot&&!attacking&&owner<0&&air>.24
-    goal.set(-dir*171,save?throwTo.y:87+4*sin(t+phase),save?throwTo.z:M.clamp(quaffle.z*.62+7*cos(t*1.7+phase),-20,20))
+    goal.set(-dir*171,save?throwTo.y:87+4*sin(t+phase),save?throwTo.z:M.clamp(lanePoint.z*.62+7*cos(t*1.7+phase),-20,20))
     cap=save?36:19;k=save?9:3
     p.reach=M.damp(p.reach,+save,8,dt)
    }else if(p.role==='chaser'){
@@ -123,10 +151,10 @@ export function fixture(seed=317,competitive=true){
     }else if(receiver){
      goal.copy(throwTo)
     }else if(attacking){
-     goal.set(dir*M.clamp(quaffle.x*dir+51+16*cos(phase+t),-109,148),84+9*cos(phase+t*1.81),lane*31+9*sin(phase+t))
+     goal.set(dir*M.clamp(lanePoint.x*dir+51+16*cos(phase+t),-109,148),84+9*cos(phase+t*1.81),lane*31+9*sin(phase+t))
     }else{
      const mark=players[(1-team)*6+2-lane]
-     goal.copy(mark.p).lerp(quaffle,lane===0?.82:.25)
+     goal.copy(mark.p).lerp(lanePoint,lane===0?.82:.25)
      goal.x-=dir*(lane===0?8:20)
      goal.y+=4*cos(t*1.8+phase);goal.z+=lane*7
     }
@@ -134,7 +162,7 @@ export function fixture(seed=317,competitive=true){
    }else{
     const ball=iron[+(lane>0)]
     goal.copy(ball.p).addScaledVector(ball.v,.14)
-    if(ball.team===team)goal.lerp(quaffle,.64)
+    if(ball.team===team)goal.lerp(lanePoint,.64)
     goal.z+=lane*6;goal.y+=3*sin(phase+t)
     p.reach=M.damp(p.reach,+(p.p.distanceToSquared(ball.p)<132),13,dt)
     cap+=9
@@ -142,14 +170,26 @@ export function fixture(seed=317,competitive=true){
    fly(p,cap,k,dt,hero)
   }
  }
- function receive(id){
+ function receive(id,opening=false){
   const p=players[id]
   if(p.team!==side){side=p.team;passCount=0}
   owner=id;carry=0;shot=false
-  quaffle.copy(p.p);quaffle.y+=.84;quaffle.x+=p.dir*1.34
+  laneOf(p)
+  if(opening){
+   p.present=p.curl=1
+   palm(p);axis.copy(normal);quaffle.copy(contact)
+   return
+  }
+  // A deflection or a loose ball can end up yards from the next player.
+  // Take the remaining flight from the point of contact, never from the
+  // body origin. The receiver cushions it only once it reaches the glove.
+  arrival.copy(quaffle)
+  palm(p)
+  pickup=max((1-p.reach)*.149,arrival.distanceTo(contact)/96)
+  impactSpeed=incoming.sub(p.v).length()
  }
  function toss(id,isShot){
-  shot=isShot;intended=id;throwFrom.copy(quaffle)
+  shot=isShot;intended=id;throwFrom.copy(quaffle);laneStart.copy(lanePoint)
   if(shot){
    goalIndex=Math.floor(random()*3)
    const [y,z]=hoops[goalIndex]
@@ -160,14 +200,32 @@ export function fixture(seed=317,competitive=true){
    throwTo.x=M.clamp(throwTo.x,-152,152)
    passCount++;stats.passes++
   }
-  duration=max(.23,throwFrom.distanceTo(throwTo)/(shot?128:104))
+  duration=max(.23,laneStart.distanceTo(throwTo)/(shot?128:104))
+  released.copy(axis)
+  passer=owner
   owner=-1;air=0
  }
  function possession(dt){
   if(owner>=0){
    const p=players[owner]
    carry+=dt
-   quaffle.copy(p.p);quaffle.x+=p.dir*1.34;quaffle.y+=.84
+   laneOf(p)
+   const elapsed=carry-pickup
+   p.present=max(p.reach,M.smoothstep(carry,0,max(.001,pickup)))
+   p.shock=give(elapsed,impactSpeed)
+   p.curl=impactSpeed?M.smoothstep(elapsed,0,.078):1
+   palm(p)
+   axis.lerp(normal,M.smoothstep(carry,0,pickup||.001)).normalize()
+   if(elapsed<0){
+    const u=carry/pickup
+    quaffle.lerpVectors(arrival,contact,u)
+    quaffle.y+=4*u*(1-u)*pickup*5
+    guard(quaffle,contact,normal,quaffleRadius)
+    spin+=dt*6*(1-u)
+    return
+   }
+   quaffle.copy(contact)
+   if(elapsed<.094)return
    if(p.role==='keeper'){
     if(carry>.64)toss(side*6+1+Math.floor(random()*3),false)
    }else if(p.dir*p.p.x>123&&carry>.16)toss((1-side)*6,true)
@@ -184,11 +242,28 @@ export function fixture(seed=317,competitive=true){
   }
   air+=dt
   const f=min(1,air/duration)
+  lanePoint.lerpVectors(laneStart,throwTo,f)
+  lanePoint.y+=4*f*(1-f)*duration*(shot?3:11)
   quaffle.lerpVectors(throwFrom,throwTo,f)
   quaffle.y+=4*f*(1-f)*duration*(shot?3:11)
+  spin+=dt*(shot?12:7)
+  if(air<.12){
+   palm(players[passer]);guard(quaffle,contact,normal,quaffleRadius)
+  }
+  // The pass is aimed at the presented palm, moving with its owner's
+  // bank and pitch. If the receiver is out of reach the ball stays loose.
+  if(!shot&&f>.64){
+   const p=players[intended]
+   palm(p)
+   const follow=M.smoothstep(f,.64,1)*(1-M.smoothstep(p.p.distanceTo(throwTo),5.8,10))
+   quaffle.lerp(contact,follow)
+   axis.lerpVectors(released,normal,follow).normalize()
+   if(p.reach>.79)guard(quaffle,contact,normal,quaffleRadius)
+  }
+  incoming.subVectors(quaffle,previous).multiplyScalar(1/dt)
   for(const p of players){
    if(p.team===side||p.stun>0||p.role==='beater'||p===rival)continue
-   if(p.p.distanceToSquared(quaffle)<(p.role==='keeper'?20:5)){
+   if(p.p.distanceToSquared(lanePoint)<(p.role==='keeper'?20:5)){
     if(shot)stats.blocks++
     else stats.steals++
     receive(p.id);return
@@ -199,10 +274,10 @@ export function fixture(seed=317,competitive=true){
     const [y,z]=hoops[goalIndex]
     if(hypot(quaffle.y-y,quaffle.z-z)<5.1){score[side]+=10;api.goalTime=time;api.goalSide=side}
     receive(intended)
-   }else if(players[intended].p.distanceTo(quaffle)<5.8)receive(intended)
+   }else if(players[intended].p.distanceTo(lanePoint)<5.8)receive(intended)
    else if(air>duration+.64){
     let nearest=null
-    for(const p of players)if(p.role==='chaser'&&(!nearest||p.p.distanceTo(quaffle)<nearest.p.distanceTo(quaffle)))nearest=p
+    for(const p of players)if(p.role==='chaser'&&(!nearest||p.p.distanceTo(lanePoint)<nearest.p.distanceTo(lanePoint)))nearest=p
     receive(nearest.id)
    }
   }
@@ -230,7 +305,7 @@ export function fixture(seed=317,competitive=true){
   if(winner>=0)return
   time+=dt
   seek(dt,hero)
-  if(competitive){play(dt,hero);possession(dt);bludgers(dt)}
+  if(competitive){previous.copy(quaffle);play(dt,hero);possession(dt);bludgers(dt)}
   const h=hero.distanceTo(snitch),r=competitive?rival.p.distanceTo(snitch):Infinity
   // Resolve simultaneous bids by distance, with the same reach for both.
   if(min(canCatch?h:Infinity,r)<5.35){
@@ -238,8 +313,8 @@ export function fixture(seed=317,competitive=true){
    score[winner]+=150
   }
  }
- receive(2)
- const api={players,score,stats,iron,snitch,velocity,quaffle,rival,step,goalTime:-10,goalSide:-1,
-  get time(){return time},get winner(){return winner},get owner(){return owner},get laps(){return number}}
+ receive(2,true)
+ const api={players,score,stats,iron,snitch,velocity,quaffle,axis,rival,step,goalTime:-10,goalSide:-1,
+  get time(){return time},get winner(){return winner},get owner(){return owner},get carrier(){return owner>=0&&carry>=pickup?owner:-1},get spin(){return spin},get laps(){return number}}
  return api
 }
