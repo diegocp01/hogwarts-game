@@ -1,11 +1,12 @@
 // All seat and hand constraints are expressed in the broom's rigid frame.
-// -Z points to the nose. The shaft stays below the leather until it has
-// cleared the front of the seat, then sweeps up between the knees.
+// -Z points to the nose. A single axis runs from the ferrule through
+// both hands, below the saddle and into the bound brush.
 import {Vector3 as V,MathUtils as M,Quaternion,Euler,Matrix4} from '../vendor/three.module.js'
-import {orientPalm,quaffleRadius,snitchRadius} from './ballContact.js'
-export const shaft=z=>-.46+.713*M.smoothstep(-z,.39,1.84)+.314*M.smoothstep(-z,1.84,3.31)
-export const gripAngle=z=>Math.atan2(shaft(z-.005)-shaft(z+.005),.01)
-export const gripZ=side=>side<0?-1.68:-1.34
+import {armReach,orientPalm,followWrist,handHeel,quaffleRadius,snitchRadius} from './ballContact.js'
+const slope=.32
+export const shaft=z=>-.493-slope*z
+export const gripAngle=Math.atan(slope)
+export const gripZ=side=>side<0?-1.75:-1.26
 export const upper=.82,lower=.87,rows=9
 const {sin,cos,sqrt,min,max}=Math
 export function saddle(tube,oval,hero=false){
@@ -15,7 +16,8 @@ export function saddle(tube,oval,hero=false){
  tube([[0,-.364,-.435,.082,.064],[0,-.349,-.28,.123,.101],[0,-.326,.139,.193,.108],[0,-.331,.369,.142,.123],[0,-.38,.498,.067,.061]],0x28191a,2,20)
  tube([[0,-.303,-.392,.09,.042],[0,-.276,-.257,.14,.079],[0,-.25,-.045,.186,.095],[0,-.257,.166,.219,.107],[0,-.238,.292,.226,.114],[0,-.203,.405,.159,.088]],leather,2,28)
  for(const z of [-.409,.444]){
-  tube([[0,shaft(z),z-.032,.094],[0,shaft(z),z+.032,.095]],brass,1,16)
+  tube([[0,shaft(z-.032),z-.032,.094],[0,shaft(z+.032),z+.032,.095]],brass,1,16)
+  tube([[0,shaft(z),z,.073],[0,-.349,z,.081]],leather,2,12)
  }
  for(const side of [-1,1]){
   const x=(hero?.62:.55)*side,y=hero?-1.41:-1.577,z=hero?.213:.164
@@ -46,7 +48,7 @@ export function balance(p,dt,ax,az){
 
 export function riderRig(){
  const axis=new V(0,-1,0),d=new V(),pole=new V(),joint=new V(),shoulder=new V(),wrist=new V(),tmp=new V()
- const angles=new Euler(),q=new Quaternion(),m=new Matrix4()
+ const target=new V(),angles=new Euler(),q=new Quaternion(),m=new Matrix4()
  const frames=Array.from({length:rows},()=>new Matrix4())
  function bone(index,a,b){
   q.setFromUnitVectors(axis,tmp.subVectors(b,a).normalize())
@@ -82,15 +84,24 @@ export function riderRig(){
     if(beater)wrist.set(.936+.312*k,.434+.481*k,-1.307-.416*k)
     else{
      const shock=p.shock||0
-     wrist.lerp(tmp.set(.869,1.038-shock*.63,-2.134+shock),k)
-     wrist.x+=.213*sin(k*Math.PI)
+     const extended=armReach(k)
+     wrist.lerp(tmp.set(.869,1.038-shock*.63,-2.134+shock),extended)
+     wrist.x+=.213*sin(extended*Math.PI)
     }
    }
-   solve(i,side)
-   if(beater&&side>0)angles.set(1.14-.73*k,-.33-.45*k,-.35,'YXZ')
-   else angles.set(gripAngle(z)*(1-k),0,side*.21+k*1.43,'XYZ')
-   if(side===1&&!beater)orientPalm(frames[i+2],wrist,gripAngle(z),k,p.id===12?snitchRadius:quaffleRadius)
-   else frames[i+2].makeRotationFromEuler(angles).setPosition(wrist)
+   const hand=frames[i+2]
+   if(beater&&side>0){
+    solve(i,side)
+    hand.makeRotationFromEuler(angles.set(1.14-.73*k,-.33-.45*k,-.35,'YXZ')).setPosition(wrist)
+   }else{
+    orientPalm(hand,wrist,gripAngle,k,p.id===12?snitchRadius:quaffleRadius,side)
+    handHeel(wrist,hand,k,side)
+    target.copy(wrist)
+    solve(i,side)
+    // If the arm is at full stretch, carry the glove along with its wrist.
+    hand.setPosition(tmp.setFromMatrixPosition(hand).add(wrist).sub(target))
+    if(p.id===12&&k)followWrist(hand,joint,wrist,k)
+   }
   }
   for(let j=1;j<rows;j++)frames[j].premultiply(base)
   return frames

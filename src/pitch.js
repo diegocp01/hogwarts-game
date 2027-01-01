@@ -4,11 +4,11 @@
 import * as T from '../vendor/three.module.js'
 import {
  PI,tau,half,sin,cos,hypot,atan2,seed,rnd,place,point,face,plane,beam,block,turn,
- profile,vertex,quad,disk,finish,WOOD,IRON,BRASS,TRIM
+ profile,vertex,quad,disk,finish,WOOD,IRON,BRASS,TRIM,PITCH_GOLD
 } from './mesh.js'
 import {foot} from './survey.js'
 
-const TURF=39,CLOTH=40,GOLD=41,CHALK=42
+const TURF=39,CLOTH=40,CHALK=42
 const A=250*foot,B=90*foot,side=[-1,1]
 const spectators=[],streamers=[]
 const colours=[[0,3],[1,6],[2,4],[3,5]]
@@ -46,7 +46,7 @@ function goal(h){
  // Round, hollow-centred brasswork with two fluted collars at the foot.
  turn(0,0,0,1.63,1.43,.56,TRIM,16)
  profile(0,.46,0,[[0,1.02],[.34,1.05],[.48,.804],[1.17,.613],[1.39,.769],[1.53,.57],[3.71,.456],
-  [4.02,.54],[4.26,.433],[h-9,.271],[h-8.84,.46],[h-8.5,.46],[h-8.21,.319],[h-7.44,.54],[h-6.73,.306]],GOLD,14)
+  [4.02,.54],[4.26,.433],[h-9,.271],[h-8.84,.46],[h-8.5,.46],[h-8.21,.319],[h-7.44,.54],[h-6.73,.306]],PITCH_GOLD,14)
  for(const y of [1.49,3.97,6.1,h-8.42])turn(0,y,0,.531,.53,.23,IRON,12)
  const n=56,m=10
  let prev=[]
@@ -54,7 +54,7 @@ function goal(h){
   const a=i*tau/n,c=cos(a),s=sin(a),loop=[]
   for(let j=0;j<m;j++){
    const b=tau*j/m,r=6.15+.35*cos(b)
-   loop.push(vertex([sin(b)*.35,h+r*c,r*s],[sin(b),c*cos(b),s*cos(b)],a,b,GOLD))
+   loop.push(vertex([sin(b)*.35,h+r*c,r*s],[sin(b),c*cos(b),s*cos(b)],a,b,PITCH_GOLD))
   }
   if(i)for(let j=0;j<m;j++){
    const k=(j+1)%m
@@ -155,7 +155,7 @@ function canopy(w,h,house){
  })
  turn(0,h+14.26,0,.47,.27,1.43,BRASS,8)
  turn(0,h+15.65,0,.17,.125,8.26,WOOD,8)
- profile(0,h+23.76,0,[[0,.06],[.48,.39],[1.39,.07]],GOLD,9)
+ profile(0,h+23.76,0,[[0,.06],[.48,.39],[1.39,.07]],PITCH_GOLD,9)
  ribbon(0,h+23.81,0,1.13,house)
 }
 function pavilion(angle,house,w,h){

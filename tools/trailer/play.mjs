@@ -28,7 +28,8 @@ try{
    const paths={
     hall:[nave(124,10,0,16),nave(43,10,0,16)],
     mount:eyrie.slice(),
-    match:[field(202,98,0,30),field(120,88,0,30)]
+    // Aim through the opening with room for the entire chase camera.
+    match:[field(213,92,3.5,86),field(120,92,-7.72,86)]
    }
    f.guide(paths[name])
    f.take()
@@ -135,6 +136,15 @@ try{
    const need=name!=='match'||i<105||i>=65+255
    const draw=need&&(!preview||i%12===0||[31,36,64,425,694,697,704].includes(i))
    const status=await page.evaluate(draw=>window.step(draw),draw)
+   if(name==='match'&&i===33){
+    assert.equal(status[3],0,'The approach hit the goal')
+    const passed=await page.evaluate(async()=>{
+     const {pitchAxes}=await import('/src/path.js')
+     const {flight:f,camera}=flight
+     return [f.state.p,camera.position].every(p=>pitchAxes(p.x,p.z)[0]<184)
+    })
+    assert(passed,'The rider and camera must clear the hoop before the cut')
+   }
    if(!draw)continue
    const capture=()=>cdp.send('Page.captureScreenshot',{format:'jpeg',quality:preview?88:98,
     fromSurface:true,captureBeyondViewport:true,clip:{x:0,y:0,width:1280,height:720,scale:dpr}})

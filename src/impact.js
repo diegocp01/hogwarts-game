@@ -3,6 +3,7 @@ import {Vector3 as V,MathUtils as M} from '../vendor/three.module.js'
 // Restitution at speed and sliding friction. Tuned for the flying rig,
 // including the flex in the shaft. Quantities are per unit mass.
 const surfaces={
+ brass:{bounce:.31,friction:.13},
  stone:{bounce:.24,friction:.19},
  wood:{bounce:.16,friction:.26},
  earth:{bounce:.07,friction:.39},

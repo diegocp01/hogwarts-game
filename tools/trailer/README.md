@@ -72,7 +72,7 @@ For the December 31 edit the L4 also rendered a separate Cycles studio check. Th
 
 ## Replace the Quidditch match
 
-Use the 2,130-frame Silverwing master as the input. The cut covers 45.100–67.100 seconds. The inputs are 104 frames of joining the match, 77 of the pass, 374 of the chase and result, and 105 of the winning replay. Chrome renders the live HUD takes at a 3× pixel ratio. The two tracking shots use 3840 × 2160 WebGL and the same match seed. The recorder runs the skipped simulation steps to preserve the state of the replay.
+Use the 2,130-frame Quidditch master as the input. The capture checks that both rider and camera have passed through the hoop without contact before joining the match. The cut covers 45.100–67.100 seconds. The inputs are 104 frames of joining the match, 77 of the pass, 374 of the chase and result, and 105 of the winning replay. Chrome renders the live HUD takes at a 3× pixel ratio. The two tracking shots use 3840 × 2160 WebGL and the same match seed. The recorder runs the skipped simulation steps to preserve the state of the replay.
 
 Start in the project root with Chrome, Playwright and FFmpeg available. Set `PLAYWRIGHT_MODULE` to the absolute path of Playwright's `index.mjs` if it is installed outside the staging directory.
 
@@ -83,10 +83,48 @@ node tools/trailer/stage.mjs "$stage/hud" --hud
 node tools/trailer/stage.mjs "$stage/cine"
 (cd "$stage/hud" && TAKE=match node play.mjs)
 (cd "$stage/cine" && FIRST=10 LAST=13 node record.mjs --match-cut)
-bash tools/trailer/replace-match.sh Hogwarts-First-Flight-Silverwing-4K.mp4 \
-  "$stage/hud/takes/match" "$stage/cine/match" Hogwarts-First-Flight-Quidditch-4K.mp4
+bash tools/trailer/replace-match.sh Hogwarts-First-Flight-Quidditch-4K.mp4 \
+  "$stage/hud/takes/match" "$stage/cine/match" Hogwarts-First-Flight-Hoops-4K.mp4
 ```
 
 The script requires a new output name. It encodes the 660 changed frames and copies the surrounding video and the complete audio stream. Source recordings, scratch frames and exports stay outside Git.
 
 The match update used local Chrome on Apple M5 Metal. The game finished 160–10 at 18.35 seconds. All 2,130 frames decoded. The H.264 packet hashes differed only at frames 1353–2012 and the AAC stream matched exactly.
+
+## Refresh the riding kit and pitch
+
+The source for this cut is the 2,130-frame Hoops master. Use Chrome, Playwright and FFmpeg as above. Use the same simulation seed for the cinematic and HUD passes. The cinematic capture steps through the complete sequence, saving only the required shots.
+
+```sh
+npm run build
+stage=$(mktemp -d)
+node tools/trailer/stage.mjs "$stage/hud" --hud
+node tools/trailer/stage.mjs "$stage/cine"
+(cd "$stage/hud" && node play.mjs)
+(cd "$stage/cine" && FIRST=0 LAST=13 node record.mjs --kit-cut)
+bash tools/trailer/replace-kit.sh Hogwarts-First-Flight-Hoops-4K.mp4 \
+  "$stage/hud/takes" "$stage/cine/kit" Hogwarts-First-Flight-Grip-4K.mp4
+```
+
+The edit uses 530 tracking frames and 716 HUD frames. The two original player recordings keep the old geometry. A local colour correction targets saturated scarlet on the rider in these 442 frames. The empty interiors at frames 457–781 and night ending at 2013–2129 pass through together with the entire soundtrack. Frame numbering starts at zero. Check the grip at 0:47.93, the match result at 1:02.50 and the replay at 1:05.80.
+
+The 4K captures ran in local Chrome on Apple M5 Metal. The recorded match finished 160–10, with a catch at 18.35 seconds of match time. The [assembled rig check](../check-grips.mjs) sampled 243 poses in the live game. The largest angle between the cuff and forearm in the opening turn was 16.3°. At 80–100% of the reach, the largest angle between hand and forearm was 17.2° in third person and 16.3° in first person. These measurements use the rig axes before perspective projection.
+
+With `npm start` running, execute `node tools/check-grips.mjs` in a second terminal. The test uses the same Playwright and Chrome setup as the recorder. It sweeps the actual hand vertices past the centreline of the grip. The separate `npm test` suite checks the triangles for each finger at rest and during ball contact.
+
+The 71-second release was checked by decoding all 2,130 frames, comparing the 442 retained video packets and full AAC stream with the previous master, and playing the export at 21 positions in Chrome. The presentation timestamps and preserved content matched. [Matched frames from both exports](../../review/grip-comparison.jpg) show the opening, first-person grip and result.
+
+## Closer lake opening
+
+The lake camera uses the reference's vertical spacing between Harry and the tallest spire. It starts at 1.49× and eases to the normal chase lens by 3.65 seconds. A vertical offset keeps the spire in view. Chrome renders the shot at 3840 × 2160 before the title is drawn. No scaling is applied to the type.
+
+To replace just the first 113 frames, use the local Grip master, Chrome, Playwright and FFmpeg as above.
+
+```sh
+npm run build
+stage=$(mktemp -d)
+node tools/trailer/stage.mjs "$stage/cine"
+(cd "$stage/cine" && node record.mjs --opening-cut)
+bash tools/trailer/replace-opening.sh Hogwarts-First-Flight-Grip-4K.mp4 \
+  "$stage/cine/opening" Hogwarts-First-Flight-Close-4K.mp4
+```

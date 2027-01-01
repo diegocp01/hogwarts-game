@@ -110,8 +110,8 @@ for(const heavy of [false,true])for(const side of [-1,1])for(const axis of [0,1,
    }
   }else{
    clear(0,shaft(-3.21),-3.34)
-   clear(0,-.94,3.76)
-   for(const k of [-1,1])clear(.39*k,-.72,2.88)
+   clear(0,shaft(3.76),3.76)
+   for(const k of [-1,1])clear(.39*k,shaft(2.88),2.88)
   }
  }
  assert.ok(s.contacts>0,'Impact registered')

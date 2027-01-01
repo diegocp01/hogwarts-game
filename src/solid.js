@@ -2,7 +2,7 @@
 // packed (part, face) references, not a second copy of the vertex stream.
 import {Vector3 as V,Triangle,Box3,Matrix4,Ray} from '../vendor/three.module.js'
 import {lakeLevel} from './survey.js'
-import {WOOD,TREE,GRASS,HILL,PATH} from './mesh.js'
+import {WOOD,TREE,GRASS,HILL,PATH,FLAME,EMBER,PITCH_GOLD} from './mesh.js'
 const {abs,min,max,floor,ceil,sqrt}=Math
 const key=(x,y,z)=>x+512*(z+512*y)
 const cell=v=>floor(v/8)
@@ -11,6 +11,7 @@ const up=new V(0,1,0),deepNormal=new V(),deepPoint=new V()
 function surface(part,code){
  if(part.stride===3)return 'wood'
  const material=part.buffer[part.index[code&8388607]*12+8]
+ if(material===PITCH_GOLD)return 'brass'
  if(material===WOOD||material===TREE)return 'wood'
  if(material===HILL||material===GRASS||material===PATH)return 'earth'
  return 'stone'
@@ -49,8 +50,12 @@ export function collision(parts,meshes=[]){
    const z=min(b[a+2],b[c+2],b[d+2]),Z=max(b[a+2],b[c+2],b[d+2])
    const y=min(b[a+1],b[c+1],b[d+1]),Y=max(b[a+1],b[c+1],b[d+1])
    if(Y<lakeLevel-1||X< -650||x>2150||Z< -690||z>1900)continue
-   // Ignore crockery, candle wicks, fire and ornamental relief.
-   if(max(X-x,Y-y,Z-z)<.76||stride===12&&(b[a+8]===20||b[a+8]===34))continue
+   // Each arc of a goal is shorter than the detail cutoff. Keep the
+   // entire hollow rim and its shaft in the same grid as the rider and
+   // camera. Dropping small faces here leaves holes at every angle.
+   const material=stride===12?b[a+8]:null
+   if(material===FLAME||material===EMBER)continue
+   if(max(X-x,Y-y,Z-z)<.76&&material!==PITCH_GOLD)continue
    const code=(part<<23)|i
    count++
    for(let j=cell(x);j<=cell(X);j++)for(let k=cell(z);k<=cell(Z);k++)for(let l=cell(y);l<=cell(Y);l++){

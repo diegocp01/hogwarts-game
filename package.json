@@ -8,7 +8,7 @@
     "build": "node tools/build.mjs",
     "preview": "node serve.mjs --dist",
     "start": "node serve.mjs",
-    "test": "node tools/verify.mjs && node tools/match.mjs && node tools/ball-contact.mjs && node tools/clearance.mjs && node tools/impacts.mjs && node tools/walking.mjs"
+    "test": "node tools/verify.mjs && node tools/match.mjs && node tools/ball-contact.mjs && node tools/clearance.mjs && node tools/impacts.mjs && node tools/hoops.mjs && node tools/walking.mjs"
   },
   "engines": { "node": ">=18" }
 }

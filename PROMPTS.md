@@ -279,3 +279,47 @@ Once you're done, PR with everything that is uncommitted locally.
 ```text
 Also some problems here, like the ball is the incorrect color and the face is just looks like plastilina. Here is a reference image of the ball's color and texture, Also for the little gold one.
 ```
+
+```text
+0:45 of the video harry transpasa the ring like no physics there at all, fix in the game and in the video
+```
+
+```text
+problems here too 1:05 the hand is inverted ans the broomstick is curved
+```
+
+```text
+fix the game and video also
+```
+
+```text
+hand stilll broken in and video, also the grip of the broom is fucked
+```
+
+```text
+also thats not how you hold a broom stick lol use image gen so you learen the positon of the hands naturally
+```
+
+```text
+use those same colors for globes and outfit too, colors should also be relsistic
+```
+
+```text
+and grass to like in those photos
+```
+
+```text
+here the real color of the cape
+```
+
+```text
+the video should start a bit more zoomed in like rhis zoom vibe
+```
+
+## Hand study · built-in ImageGen
+
+Assistant’s pose reference prompt. The study was used for observation only. The hands in the game and the trailer use the game’s 3D meshes.
+
+```text
+Use case: photorealistic-natural. A realistic studio action photography diptych for a 3D animator, two widescreen reference photographs stacked vertically, no text. Hero subject is ONLY the human hands and forearms of a fully clothed adult male stunt performer wearing snug dark brown leather riding gloves and burgundy sleeves with strapped leather forearm guards, demonstrating how to hold the handle of a flying broomstick while seated leaning forward in a race posture, outdoors in soft daylight. It is a single straight, slender 35 mm diameter polished ash broom handle with leather wrapping, between his legs, directed forward and slightly upward along his line of sight. Neutral unfussy background, sharp detail. Upper panel: authentic eye-level first-person point of view looking down his arms and forward along the single shaft, going from the bottom centre towards the upper centre of the photograph, in the same direction as his gaze. Left forearm reaches from lower left to grip farther forward, right forearm comes in from lower right to grip closer, with a short length of shaft visible between his hands. Show the natural human grasp on a pole in the direction of travel, fingers firmly encircling the wood, opposed thumbs, wrists aligned comfortably with forearms, weight bearing, gripping rather than balancing. Lower panel: front three-quarter view close-up looking back toward the performer's wrists. His left hand maintains its firm grip on the broom as his open right hand has just caught a small golden metallic ball about the size of a mandarin, palm cradling it with four gloved fingers naturally cupped and thumb opposing the fingers. Show both full forearms and both hands, the heel of each hand flows into the forearm. Very clear silhouettes, seams of the leather, compressed pads, knuckle folds, correct anatomy and distinct articulated fingers. Use real human hand proportions. No faces, graphics or labels.
+```

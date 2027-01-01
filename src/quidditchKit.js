@@ -70,3 +70,75 @@ export function shirtMark(){
  mark=map
  return mark
 }
+
+// A tiled hide swatch. Broad changes in dye, pores and worn speckles
+// occupy separate channels so each can respond differently to grazing light.
+let hide
+export function grainMap(){
+ if(hide)return hide
+ const n=256,data=new Uint8Array(n*n*4),noise=new Float32Array(n*n)
+ let seed=629
+ for(let i=0;i<noise.length;i++){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  noise[i]=seed/4294967296
+ }
+ const at=(x,y)=>noise[(x&255)+n*(y&255)]
+ function sample(x,y,s){
+  const a=Math.floor(x/s),b=Math.floor(y/s),u=x/s-a,v=y/s-b
+  return (at(a*s,b*s)*(1-u)+at((a+1)*s,b*s)*u)*(1-v)
+    +(at(a*s,(b+1)*s)*(1-u)+at((a+1)*s,(b+1)*s)*u)*v
+ }
+ for(let y=0,i=0;y<n;y++)for(let x=0;x<n;x++){
+  const nap=at(x,y),dye=.43*sample(x,y,16)+.36*sample(x,y,8)+.21*sample(x,y,4)
+  data[i++]=255*dye
+  data[i++]=255*(.59*nap+.41*sample(x,y,2))
+  data[i++]=255*Math.max(0,Math.min(1,(nap+.59*dye-1.11)*3.5))
+  data[i++]=255
+ }
+ hide=new T.DataTexture(data,n,n)
+ hide.wrapS=hide.wrapT=T.RepeatWrapping
+ hide.generateMipmaps=true
+ hide.minFilter=T.LinearMipmapLinearFilter
+ hide.magFilter=T.LinearFilter
+ hide.anisotropy=4
+ hide.needsUpdate=true
+ return hide
+}
+
+export const kit={robe:0x572623,red:0x672e2b,wine:0x411c1d,trim:0xad8049,brass:0xb49361,hide:0x322726,trousers:0x32292b}
+
+// A creased wrist, a tapered vambrace with a turned edge and a strapped
+// brass buckle. Use the same pattern on the world and first-person arms.
+export function bracer({tube,oval},side,first=false){
+ const row=(t,r)=>first?[0,0,t,r]:[0,-.816*(1-t),0,r]
+ const leather=16
+ const end=first?.57:.9
+ const width=t=>.109+t*(first?.102:.089)
+ const strip=(a,b,r,col,id=leather)=>{
+  tube([row(a,width(a)+r-.004),row(a+.004,width(a)+r),row(b-.004,width(b)+r),row(b,width(b)+r-.004)],col,id,28)
+ }
+ tube([[0,.087],[.036,.113],[.064,.118],[.075,.106],[.093,.109],[.12,.121],[.135,.113],[.15,.124],[end-.019,width(end)],[end+.05,width(end)-.013]].map(([t,r])=>row(t,r)),kit.hide,leather,32,.012)
+ const edge=0x72533f
+ strip(.147,end,.009,0x3b2f2b)
+ for(const u of [.15,end-.024]){
+  strip(u,u+.021,.015,0x49362d)
+  strip(u+.01,u+.016,.016,edge)
+ }
+ for(const u of (first?[.29]:[.28,.673])){
+  const r=width(u)+.031
+  strip(u-.038,u+.038,.024,0x271d1b)
+  for(const d of [-.033,.027])strip(u+d,u+d+.006,.025,edge)
+  const anchor=(a,t,w)=>{
+   const [x,y,z]=row(t,0),h=Math.sin(a)*r
+   return [x+side*Math.cos(a)*r,first?y+h:y,first?z:z+h,w]
+  }
+  // Rounded belt keeper and tongue on the outside of the arm.
+  const a=first?1.94:.76
+  tube([[-.23,-.043],[.23,-.043],[.27,-.034],[.27,.034],[.23,.043],[-.23,.043],[-.27,.034],[-.27,-.034],[-.23,-.043]].map(([q,t])=>anchor(a+q,u+t,.008)),0x9f8154,1,9)
+  tube([anchor(a-.28,u,.005),anchor(a+.084,u,.005)],0x997148,1,7)
+  for(const d of [.51,.76]){
+   const [x,y,z]=anchor(a+d,u,0)
+   oval(x,y,z,.007,.007,.007,0x271b18,leather,8,5)
+  }
+ }
+}

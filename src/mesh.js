@@ -1,7 +1,7 @@
 // Plan coordinates follow the 1500 x 925 layout sheet. Y is height over the forecourt.
 export const PI=Math.PI, tau=2*PI, half=PI/2, {sin,cos,atan2,hypot}=Math
 export const WALL=0,TRIM=1,SLATE=2,COPPER=3,WOOD=4,PAVING=5,IRON=6,BRASS=7,BLACK=8,PANE=9,GLASS=10,CARVE=11,ROCK=12,HILL=13,TREE=14,GRASS=15,PATH=16,DIAL=19,FLAME=20,VITRAIL=21,FABRIC=22,PORCELAIN=23,GLAZING=24,LEAF=25,CLAY=26,FLOWER=27,PORTRAIT=28,MARBLE=29,PLASTER=30,GILT=31
-export const COBBLES=32,GRANITE=33,EMBER=34
+export const COBBLES=32,GRANITE=33,EMBER=34,PITCH_GOLD=41
 export const clamp=(x,l=0,h=1)=>Math.min(h,Math.max(l,x))
 export const mix=(a,b,t)=>a+(b-a)*t
 export function smooth(a,b,x){let t=clamp((x-a)/(b-a)); return t*t*(3-2*t)}

@@ -34,8 +34,22 @@ function hide(){g.rider.root.visible=g.mount.root.visible=false}
 function fly(name,seconds,start,rate,route,shot){
  return {name,seconds,start,rate,route,shot}
 }
+// Match the distance between the rider and the spire in the reference.
+// Shift the lens upward as the spire rises. Ease back to the unmodified
+// chase camera just before frame 113. The title stays in screen space.
+function lakeOpening(){
+ const amount=1-smooth(local,0,3.65)
+ if(!amount){
+  if(cam.view?.enabled)cam.clearViewOffset()
+  return
+ }
+ const zoom=1+.49*amount
+ const dx=.079*amount,dy=(.079+.096*(1-Math.exp(-1.28*local)))*amount
+ const w=out.width,h=out.height
+ cam.setViewOffset(w*zoom,h*zoom,w*((zoom-1)*.5-dx),h*((zoom-1)*.5-dy),w,h)
+}
 const reel=[
- fly('lake',6.8,0,1.16,traverse,()=>{}),
+ fly('lake',6.8,0,1.16,traverse,lakeOpening),
  fly('bridge',3.7,9.65,2.42,traverse,()=>{}),
  fly('hall',4.7,18.6,1.85,traverse,u=>{
   hide();aim(v(...nave(mix(85,-37,u),10.8+4.7*u)),v(...nave(mix(49,-72,u),14+5*u)),72)
