@@ -60,7 +60,7 @@ export function riderRig(){
   const radius=min(d.length(),upper+lower-.001)
   d.normalize()
   wrist.copy(shoulder).addScaledVector(d,radius)
-  pole.set(.95*side,-.65+.83*draw,.81)
+  pole.set(.95*side,-.65+.19*draw,.81)
   pole.addScaledVector(d,-pole.dot(d)).normalize()
   const along=(upper*upper-lower*lower+radius*radius)/(2*radius)
   joint.copy(shoulder).addScaledVector(d,along).addScaledVector(pole,sqrt(max(0,upper*upper-along*along)))
@@ -86,7 +86,7 @@ export function riderRig(){
      const shock=p.shock||0
      const extended=armReach(k)
      const draw=p.id===12?p.draw||0:0
-     wrist.lerp(tmp.set(.869-.18*draw,1.214-shock*.5-.10*draw,-2.134+shock+.32*draw),extended)
+     wrist.lerp(tmp.set(.869-.03*draw,1.214-shock*.5-.04*draw,-2.134+shock+.38*draw),extended)
      wrist.x+=.213*sin(extended*Math.PI)
     }
    }

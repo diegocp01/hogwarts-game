@@ -46,7 +46,9 @@ export function followWrist(matrix,elbow,wrist,k,draw=0,scale){
  const d=offset.subVectors(wrist,elbow)
  if(scale)d.multiply(scale)
  const yaw=Math.atan2(-d.x,-d.z),pitch=Math.atan2(d.y,Math.hypot(d.z,d.x))
- const roll=M.lerp(PI+.2,PI-.08-.11*draw,openAmount(k))
+ // Roll the whole forearm in after contact. The four distal finger
+ // joints then point about 15 degrees below level in the result shot.
+ const roll=M.lerp(PI+.2,PI-.08-.70*draw,openAmount(k))
  // Roll around the forearm, keeping the metacarpals on its exact axis.
  angles.set(pitch,yaw,roll,'YXZ')
  gripping.setFromRotationMatrix(matrix).slerp(target.setFromEuler(angles),t)

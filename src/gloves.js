@@ -74,11 +74,14 @@ function ballPoint(j,t,w,r,curl,large){
  // from the four fingers. The larger Quaffle needs a much wider span.
  const off=thumb?(large?.071-.091*t:.081+.016*t):(1.5-j)*(.069+(.032-.025*curl)*t)
  const span=sqrt((r+w+(large?(thumb?.004:.002):.001))**2-off*off)
- const a=thumb?.56+t*(large?.57:1.80):.45+t*(large?length*2.27:[1.55,1.63,1.48,1.22][j])
+ const a=thumb?.56+t*(large?.57:1.80):.45+t*(large?length*2.27:[1.24,1.22,1.20,1.18][j])
+ // Leave the leather tangent to the shell past the last crease, rather
+ // than curling the last bone back into the ball. Keep the pads in contact.
+ const tip=large||thumb?0:[.024,.029,.029,.028][j]*(max(0,t-.65)/.35)**2
  const start=thumb?.104:.077
  const extension=start+length*t
  const under=-.038+.041*t*t
- const f=extension+(span*sin(a)-extension)*curl
+ const f=extension+(span*sin(a)+tip-extension)*curl
  const h=under+(r-span*cos(a)-under)*curl-(thumb&&large?.044*curl*(1-curl):0)
  const root=max(0,1-t/.27)**2
  const y=palmY(large)+h-(h+.077)*root

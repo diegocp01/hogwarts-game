@@ -349,3 +349,17 @@ Create a realistic sports photography reference for a 3D animator, a single wide
 ```text
 Natural sports photograph, chest-level 3/4 front view of an adult athletic rider in a burgundy jersey and thin dark brown leather riding gloves reaching forward with HIS RIGHT HAND in front of the left side of the image. He is holding a small gold-colored tennis ball FROM ABOVE, like a claw crane. Focus on the glove and ball only. Camera facing him, looking at his knuckles from a hair below the elbow height. The gloved hand is ABOVE the sphere, palm DOWN on top of the ball, with the four fingers curved DOWN its front surface from the top, as though just snatching it out of the air. The thumb pinches on the INSIDE edge toward his torso, mostly hidden on the far side. A clear view of the lower hemisphere of the gold ball BELOW his fingers. His cuff, wrist, forearm, leading toward us diagonally from the upper left of the image. Anatomy study, natural light, accurate hand proportions, straight wrist, leather wrinkles. No palms up, no hand underneath, no opposite hand, no text, head is out of frame.
 ```
+
+## Raised Snitch hold
+
+```text
+the fingers and had is point down it should point striagh a bit up, now that the wrist is straight, the hand and ball instead of ppinting down the should point middle up a bit, amkese sence? both video and game
+```
+
+```text
+think likethis, the finger tips are pointing to the center of the erath, isntead the should point 15% under the horizon
+```
+
+```text
+% degrees sorry not %
+```

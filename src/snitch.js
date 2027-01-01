@@ -242,8 +242,9 @@ export function chase(scene,flight,rider,hands,world,lights){
   if(tucked)root.quaternion.slerp(gripRotation,smooth(age,.20,.31))
   const fold=smooth(age,.13,.315)
   for(let i=0;i<2;i++){
-   wings[i].rotation.z=(i?1:-1)*(.13+.74*sin(now*52)*(1-fold)+.33*fold)
-   wings[i].rotation.y=(i?1:-1)*1.06*fold
+   // Sweep the fans away from the face as the hand turns inward.
+   wings[i].rotation.z=(i?1:-1)*(.13+.74*sin(now*52)*(1-fold)+.33*fold+.48*draw)
+   wings[i].rotation.y=(i?1:-1)*(1.06*fold+.11*draw)
    wings[i].scale.setScalar(1-.47*fold)
   }
   root.visible=pitch>0&&(!ageNow||tucked)

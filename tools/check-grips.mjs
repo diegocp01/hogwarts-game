@@ -88,5 +88,34 @@ try{
   assert.ok(row.wristAngle<.01,row.mode+' folded the catching wrist')
   assert.ok(row.cuffAngle<30,row.mode+' bent the cuff away from the bracer')
  }
+ // Check the requested angle in the winning close-up, after perspective
+ // projection. A straight wrist alone cannot catch drooping fingertips.
+ await page.goto(new URL('?quidditch',page.url()).href)
+ await page.waitForFunction(()=>window.flight?.game.phase==='ready')
+ await page.keyboard.down('w')
+ await page.waitForFunction(()=>flight.game.phase==='result',undefined,{timeout:80000})
+ await page.keyboard.up('w')
+ assert.equal(await page.evaluate(()=>flight.game.sim.winner),0,'Missed the reference catch')
+ const dips=await page.evaluate(function measureTips(){
+  const {rider,camera}=window.flight,body=rider.root,mesh=body.children[1]
+  const {position,part}=mesh.geometry.attributes,palm=mesh.material.uniforms.pose.value[10]
+  // The hand ends with five digits. Each section of a digit is a ring
+  // of twelve vertices. Compare its last joint (.74) with its fingertip.
+  let end=part.count-1
+  while(end>=0&&part.getX(end)!==10)end--
+  if(end<0)throw Error('Catching glove missing')
+  const centre=(digit,section)=>{
+   const p=body.position.clone().setScalar(0),v=p.clone()
+   const offset=end-((4-digit)*18+17-section)*12
+   for(let i=0;i<12;i++)p.add(v.fromBufferAttribute(position,offset-i))
+   return body.localToWorld(p.multiplyScalar(1/12).applyMatrix4(palm)).project(camera)
+  }
+  return [0,1,2,3].map(i=>{
+   const tip=centre(i,17),joint=centre(i,11)
+   return Math.atan2(joint.y-tip.y,(tip.x-joint.x)*camera.aspect)*180/Math.PI
+  })
+ })
+ console.log('Fingertips below horizontal (degrees)',dips.map(n=>+n.toFixed(1)))
+ for(const angle of dips)assert.ok(Math.abs(angle-15)<3,'Fingertip angle '+angle)
  assert.deepEqual(errors,[])
 }finally{await browser.close()}

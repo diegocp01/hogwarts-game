@@ -526,7 +526,7 @@ export function makeRider(lights,portrait){
    }else{
     const z=heavy?-.973:gripZ(s)+.196*turn
     end.set(heavy?s*.273:0,heavy?.36:shaft(z),z)
-    if(s===1&&reach)end.lerp(tmp.set(.87-.18*draw,1.28-.49*shock-.10*draw,-2.19+shock+.34*draw),armReach(reach))
+    if(s===1&&reach)end.lerp(tmp.set(.87-.03*draw,1.28-.49*shock-.04*draw,-2.19+shock+.38*draw),armReach(reach))
     orientPalm(pose[base+2],end,heavy?-.249:gripAngle,heavy||s<0?0:reach,snitchRadius,s)
     // Local X is the shaft. Roll the fist until the cuff lines up with
     // the incoming forearm, then solve the elbow from that wrist.
@@ -537,7 +537,9 @@ export function makeRider(lights,portrait){
    }
    handHeel(end,pose[base+2],walk||heavy||s<0?0:reach,s)
    const fold=s>0&&!walk&&!heavy?draw:0
-   limb(base,origin,end,.81,.816,s*.91,-.253+.26*fold,1-.54*fold)
+   // Drop the elbow as the Snitch comes in. The forearm carries the
+   // glove uphill without bending the wrist to present the catch.
+   limb(base,origin,end,.81,.816,s*.91,-.253-.327*fold,1-.54*fold)
    if(s>0&&reach&&!walk&&!heavy)followWrist(pose[base+2],joint,end,reach,fold)
    origin.set(s*(walk||heavy?.251:.302),.113+bob,0)
    if(walk){

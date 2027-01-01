@@ -75,7 +75,9 @@ export function gauntlets(scene,camera,lights){
    if(right){
     const palm=orientPalm(pose[4],hand,pitch,k,snitchRadius)
     handHeel(wrist,palm,k)
-    followWrist(palm,elbow,wrist,k,draw,rig.scale)
+    // The portrait rig pulls the elbow in. Limit the corresponding
+    // forearm roll so the palm still covers the top of the Snitch.
+    followWrist(palm,elbow,wrist,k,draw*width,rig.scale)
     gripRotation.setFromRotationMatrix(palm).premultiply(rig.quaternion)
     // Counter the camera rig’s aspect correction so a sphere stays round.
     const sc=rig.scale,open=openAmount(k)
