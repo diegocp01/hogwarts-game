@@ -323,3 +323,43 @@ Assistant’s pose reference prompt. The study was used for observation only. Th
 ```text
 Use case: photorealistic-natural. A realistic studio action photography diptych for a 3D animator, two widescreen reference photographs stacked vertically, no text. Hero subject is ONLY the human hands and forearms of a fully clothed adult male stunt performer wearing snug dark brown leather riding gloves and burgundy sleeves with strapped leather forearm guards, demonstrating how to hold the handle of a flying broomstick while seated leaning forward in a race posture, outdoors in soft daylight. It is a single straight, slender 35 mm diameter polished ash broom handle with leather wrapping, between his legs, directed forward and slightly upward along his line of sight. Neutral unfussy background, sharp detail. Upper panel: authentic eye-level first-person point of view looking down his arms and forward along the single shaft, going from the bottom centre towards the upper centre of the photograph, in the same direction as his gaze. Left forearm reaches from lower left to grip farther forward, right forearm comes in from lower right to grip closer, with a short length of shaft visible between his hands. Show the natural human grasp on a pole in the direction of travel, fingers firmly encircling the wood, opposed thumbs, wrists aligned comfortably with forearms, weight bearing, gripping rather than balancing. Lower panel: front three-quarter view close-up looking back toward the performer's wrists. His left hand maintains its firm grip on the broom as his open right hand has just caught a small golden metallic ball about the size of a mandarin, palm cradling it with four gloved fingers naturally cupped and thumb opposing the fingers. Show both full forearms and both hands, the heel of each hand flows into the forearm. Very clear silhouettes, seams of the leather, compressed pads, knuckle folds, correct anatomy and distinct articulated fingers. Use real human hand proportions. No faces, graphics or labels.
 ```
+
+## Overhand Snitch catch and house players
+
+```text
+the hand in the video and game is wrog and invester, this is not how you catch and hold a ball after caught, ask image gen
+```
+
+```text
+Like probably the main mistake right now is in the image that I sent you. The guy is grabbing the ball from the bottom. Instead, he just has to grab the ball from the top. So just invert The hand position from being under the ball to be on top of the ball. I think that will be the fastest quick solution. And also the thumb, but the thumb is gonna be inner because it's the right hand, so probably you don't even see it  Also, can you work on the other people playing Quidditch? Like the other players look like made of Play-Doh, not at the level of Harry Potter, but then we can use Harry Potter's body and arms and details. We just swap faces and hair colors
+```
+
+```text
+way better but now the writst is bended, it should be straight
+```
+
+## Overhand studies · built-in ImageGen
+
+I used these two prompts to study the wrist and finger positions. The final pose follows the second study. Chrome rendered the game meshes for the trailer.
+
+```text
+Create a realistic sports photography reference for a 3D animator, a single wide photograph. A fully clothed adult stunt athlete in a burgundy sports jersey and very thin snug dark chocolate leather gloves on a grassy field. WE ARE FACING HIM, from the front, 15 degrees to his own right. Frame tightly on HIS RIGHT HAND, on the viewer's LEFT half, and its connection to his right forearm and elbow; his face is out of frame. He has just snatched a small gold ball the size of a tennis ball out of the air and drawn it back toward the right side of his chest in a firm, secure one-handed grip. Compact round closed fist around the ball, forearm angled up from the bottom left of the picture, wrist straight with forearm, ball held upright near his chest. Natural athletic overhand catch, back of his right glove and the knuckles clearly visible toward camera, right thumb high on the ball opposed to the four gloved fingers. Fingers actually flexed around the ball in a power grip like holding a small baseball after catching it. Glimpses of the bright gold ball still visible around and above the gloved fingers. He is NOT offering the ball to the camera on an upturned palm. His other hand is outside the image. Correct anatomy of a RIGHT arm, natural thumb, four individual fingers, clear realistic creases, natural daylight, sharp detail. No text, no graphics, no digits printed on jersey.
+```
+
+```text
+Natural sports photograph, chest-level 3/4 front view of an adult athletic rider in a burgundy jersey and thin dark brown leather riding gloves reaching forward with HIS RIGHT HAND in front of the left side of the image. He is holding a small gold-colored tennis ball FROM ABOVE, like a claw crane. Focus on the glove and ball only. Camera facing him, looking at his knuckles from a hair below the elbow height. The gloved hand is ABOVE the sphere, palm DOWN on top of the ball, with the four fingers curved DOWN its front surface from the top, as though just snatching it out of the air. The thumb pinches on the INSIDE edge toward his torso, mostly hidden on the far side. A clear view of the lower hemisphere of the gold ball BELOW his fingers. His cuff, wrist, forearm, leading toward us diagonally from the upper left of the image. Anatomy study, natural light, accurate hand proportions, straight wrist, leather wrinkles. No palms up, no hand underneath, no opposite hand, no text, head is out of frame.
+```
+
+## Raised Snitch hold
+
+```text
+the fingers and had is point down it should point striagh a bit up, now that the wrist is straight, the hand and ball instead of ppinting down the should point middle up a bit, amkese sence? both video and game
+```
+
+```text
+think likethis, the finger tips are pointing to the center of the erath, isntead the should point 15% under the horizon
+```
+
+```text
+% degrees sorry not %
+```

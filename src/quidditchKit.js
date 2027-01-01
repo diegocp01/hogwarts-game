@@ -34,6 +34,45 @@ export function twill(){
  return weave
 }
 
+// One sheet of arched names and numbers for the thirteen other players.
+// The shader samples this in the cape's UVs, so the marks follow its folds.
+export function teamMarks(names){
+ const sheet=document.createElement('canvas')
+ sheet.width=sheet.height=1024
+ const g=sheet.getContext('2d')
+ g.fillStyle='white'
+ g.textAlign='center'
+ for(const [i,name] of names.entries()){
+  g.save()
+  g.translate((i%4)*256+128,Math.floor(i/4)*256)
+  g.font='bold 32px Georgia, serif'
+  for(const [j,c] of [...name.toUpperCase()].entries()){
+   const angle=(j-(name.length-1)*.5)*.172
+   g.save()
+   g.translate(197*Math.sin(angle),37+197*(1-Math.cos(angle)))
+   g.rotate(angle)
+   g.fillText(c,0,0)
+   g.restore()
+  }
+  g.save()
+  g.scale(.74,1)
+  g.font='bold 164px Georgia, serif'
+  g.fillText(String(i===12?7:i%6+1),0,181)
+  g.restore()
+  g.beginPath()
+  for(let j=0;j<10;j++){
+   const a=j*Math.PI/5,r=j%2?9:22
+   g.lineTo(r*Math.sin(a),218-r*Math.cos(a))
+  }
+  g.fill()
+  g.restore()
+ }
+ const map=new T.CanvasTexture(sheet)
+ map.flipY=false
+ map.anisotropy=8
+ return map
+}
+
 export function shirtMark(){
  if(mark)return mark
  const canvas=document.createElement('canvas')

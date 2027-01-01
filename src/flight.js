@@ -23,7 +23,7 @@ export function pilot(camera,rider,world,mount){
   impact.reset()
   state.landing?.cancel()
   const path=track(nodes)
-  state.auto=path;state.braking=false;state.reach=state.curl=state.shock=0;state.clock=0;state.walk=false;state.heavy=nodes===eyrie;state.first=false;state.lock=false;state.fold=0;state.phase=0;state.glide=0;state.contacts=0;mountRatio=+state.heavy;walkRatio=0
+  state.auto=path;state.braking=false;state.reach=state.curl=state.shock=state.draw=0;state.clock=0;state.walk=false;state.heavy=nodes===eyrie;state.first=false;state.lock=false;state.fold=0;state.phase=0;state.glide=0;state.contacts=0;mountRatio=+state.heavy;walkRatio=0
   path.at(0,p);path.at(.1,v).sub(p).normalize()
   yaw=state.yaw=atan2(-v.x,-v.z);pitch=state.pitch=Math.asin(v.y)
   sweep=nodes===eyrie?.505:nodes[0][0]===1730?1:0;bias=sweep;state.glance=+(sweep===1);follow=1;state.speed=nodes[0][3];tilt=steer=vert=slide=state.bank=roll=0;boom=zoom=eyeLift=1;groundRush=0

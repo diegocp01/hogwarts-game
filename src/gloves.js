@@ -5,20 +5,26 @@ const {sin,cos,PI,sqrt,max}=Math
 const hide=15,leather=0x342a28
 export const gripRadius=.072
 export const heelX=.105,heelY=-.039,heelZ=.193
-const palmZ=-.128,palmY=.13
+const palmZ=-.128,palmY=large=>large?.13:.072
 export {palmY,palmZ}
 
 // A single tapered shell from inside the sleeve to the base of the four
 // fingers. Each station gives the centre, half-width and half-thickness.
-function palm({tube},grip,side){
+function palm({tube},grip,side,large){
+ // A broad Quaffle rests in the hollow of the palm. On the Snitch,
+ // the wrist stays neutral right through the metacarpals.
  const profile=grip?[
   [-.012,.277,.092,.092],[-.024,.228,.099,.096],[heelY,heelZ,.104,.091],
   [-.061,.159,.117,.084],[-.079,.135,.136,.068],[-.103,.099,.145,.063],
   [-.115,.081,.154,.060],[-.119,.044,.151,.054],[-.117,.018,.137,.04],[-.108,.004,.095,.024]
- ]:[
+ ]:large?[
   [.0,.094,.092,.087],[.005,.045,.098,.089],[.011,0,.104,.089],
   [.021,-.041,.116,.087],[.041,-.082,.134,.079],[.058,-.107,.144,.071],
   [.058,palmZ,.151,.072],[.058,-.174,.15,.064],[.054,-.21,.14,.052],[.056,-.235,.115,.029]
+ ]:[
+  [0,.094,.092,.087],[0,.045,.098,.089],[0,0,.104,.086],
+  [0,-.041,.116,.078],[0,-.082,.134,.073],[0,-.107,.144,.071],
+  [0,palmZ,.151,.072],[0,-.174,.15,.064],[-.004,-.21,.14,.052],[-.002,-.235,.115,.029]
  ]
  // With the shaft running forward the wrist comes in diagonally
  // from behind the knuckles, leaving the thumb under the palm.
@@ -64,21 +70,26 @@ function gripPoint(j,t,w,release){
 function ballPoint(j,t,w,r,curl,large){
  const thumb=j===4
  const length=[.246,.269,.247,.206,.215][j]
- const off=thumb?.071-.091*t:(1.5-j)*(.069+(.032-.025*curl)*t)
+ // The thumb braces the wrist side of the Snitch, across the equator
+ // from the four fingers. The larger Quaffle needs a much wider span.
+ const off=thumb?(large?.071-.091*t:.081+.016*t):(1.5-j)*(.069+(.032-.025*curl)*t)
  const span=sqrt((r+w+(large?(thumb?.004:.002):.001))**2-off*off)
- const a=thumb?.56+t*(large?.57:1.14):.45+t*(large?length*2.27:[1.40,1.50,1.26,1.04][j])
+ const a=thumb?.56+t*(large?.57:1.80):.45+t*(large?length*2.27:[1.24,1.22,1.20,1.18][j])
+ // Leave the leather tangent to the shell past the last crease, rather
+ // than curling the last bone back into the ball. Keep the pads in contact.
+ const tip=large||thumb?0:[.024,.029,.029,.028][j]*(max(0,t-.65)/.35)**2
  const start=thumb?.104:.077
  const extension=start+length*t
  const under=-.038+.041*t*t
- const f=extension+(span*sin(a)-extension)*curl
+ const f=extension+(span*sin(a)+tip-extension)*curl
  const h=under+(r-span*cos(a)-under)*curl-(thumb&&large?.044*curl*(1-curl):0)
  const root=max(0,1-t/.27)**2
- const y=palmY+h-(h+.077)*root
+ const y=palmY(large)+h-(h+.077)*root
  return thumb?[f+(.081-f)*root,y,palmZ+off]:[off,y,palmZ-(f+(.052-f)*root)]
 }
 
 export function sculpt(parts,r,curl,grip,side=1,release=0){
- palm(parts,grip,side)
+ palm(parts,grip,side,r>.3)
  for(let j=0;j<5;j++){
   const finger=[]
   for(const [t,scale] of sections){

@@ -128,3 +128,27 @@ node tools/trailer/stage.mjs "$stage/cine"
 bash tools/trailer/replace-opening.sh Hogwarts-First-Flight-Grip-4K.mp4 \
   "$stage/cine/opening" Hogwarts-First-Flight-Close-4K.mp4
 ```
+
+## Overhand catch and team kit
+
+To keep the closer lake opening, start with the Close master. Use the match capture steps above to generate the HUD and cinematic frames from the updated game. Substitute this command for the earlier match splice.
+
+```sh
+bash tools/trailer/replace-match.sh Hogwarts-First-Flight-Close-4K.mp4 \
+  "$stage/hud/takes/match" "$stage/cine/match" Hogwarts-First-Flight-Catch-4K.mp4
+```
+
+Chrome on Apple M5 Metal rendered the pass, pursuit, result and replay. The assisted run ended 160–10 after 18.35 seconds of match time. All 2,130 frames decoded at 3840 × 2160 and 30 FPS. The AAC stream, presentation timestamps and 1,470 video packets outside frames 1353–2012 matched the Close master. Chrome played samples at 21 positions.
+
+Inspect the result at 1:02.50 and the replay at 1:05.80. The [wrist test](../check-grips.mjs) measures the direction from the glove’s heel to its knuckles against the forearm in 3D. At full extension and throughout the hold, angular error stayed below 0.01° in both camera views. Finger motion, recoil and the fold of the elbow share the same clock during live play and replay. The [comparison](../../review/overhand.jpg) shows the earlier wrist bend on the left and the corrected pose on the right.
+
+## Raised hold
+
+Use the Catch master and fresh match takes from the current build. The `--catch` option starts on its keyframe at 60.267 seconds. It replaces frames 1808–2012 with HUD frames 596–695 and the 105 replay frames.
+
+```sh
+bash tools/trailer/replace-match.sh --catch Hogwarts-First-Flight-Catch-4K.mp4 \
+  "$stage/hud/takes/match" "$stage/cine/match" Hogwarts-First-Flight-Seeker-4K.mp4
+```
+
+The new hold appears in the match result at 1:02.50 and the moving replay at 1:06. The [angle check](../check-grips.mjs) projects each finger’s final joint and tip into the winning camera view. The reference pose measured 14.9°–15.4° below horizontal. The apparent angle varies with rider bank and camera position. The other 1,925 video packets, all presentation times and the audio stream matched the Catch master. The full 2,130 frames decoded and Chrome played samples across 15 positions.

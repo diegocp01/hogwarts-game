@@ -32,7 +32,7 @@ export function embroidery(lights,pose){
    #ifdef SQUAD
     uniform highp sampler2D joints;
     uniform float tempo;
-    varying float shirtNumber;
+    varying float shirtIndex;
     mat4 transformAt(int i){
      return mat4(texelFetch(joints,ivec2(0,i),0),texelFetch(joints,ivec2(1,i),0),
                  texelFetch(joints,ivec2(2,i),0),texelFetch(joints,ivec2(3,i),0));
@@ -50,7 +50,7 @@ export function embroidery(lights,pose){
     #ifdef SQUAD
      mat4 m=modelMatrix*transformAt(joint);
      float player=mod(part.x,16.);
-     shirtNumber=1.+mod(player,6.)+6.*step(11.9,player);
+     shirtIndex=player;
      if(part.y==12.){
       float phase=tempo*9.+player*1.38-uv.y*5.;
       rest.y+=uv.y*(.19*sin(phase+uv.x*3.)+.065*cos(phase*1.64));
@@ -70,7 +70,7 @@ export function embroidery(lights,pose){
    }`,
   fragmentShader:(lights.depthSun?'uniform float motion;\n'+shadowGLSL:'float shadow(vec3 p,vec3 n){return 1.;}')+`
    #ifdef SQUAD
-    varying float shirtNumber;
+    varying float shirtIndex;
    #endif
    uniform vec3 sun;
    uniform float night,dusk;
@@ -174,12 +174,15 @@ export function embroidery(lights,pose){
      shine=.024;gloss=11.;sheen=.085;
      #ifdef SQUAD
       if(id==12){
-       vec2 h=(st-vec2(.5,.34))*vec2(6.,8.);
-       int num=int(shirtNumber+.5);
-       int segments[7]=int[7](6,91,79,102,109,125,7);
-       int bit=abs(h.x)<.72?(h.y<-.5?1:h.y>.5?8:64):(h.x<0.?(h.y<0.?32:16):(h.y<0.?2:4));
-       float ink=abs(h.x)<.72?abs(h.y-round(h.y)):abs(abs(h.x)-.78);
-       if(abs(h.y)<1.13&&abs(h.x)<.96&&ink<.16&&(segments[num-1]&bit)!=0)c=vec3(1.,.82,.48);
+       vec2 cell=vec2(mod(shirtIndex,4.),floor(shirtIndex*.25));
+       vec2 local=vec2(.5+(st.x-.5)*(1.39+.47*st.y),(st.y-.126)/.416);
+       vec2 printUV=.25*(cell+clamp(local,.016,.984));
+       float ink=texture2D(shirt,printUV,-.38).a;
+       float hem=min(min(st.x,1.-st.x),1.77*(1.-st.y));
+       float braid=stitch(hem-.04,.0035);
+       vec3 dye=shirtIndex<5.5?vec3(.855,.63,.337):vec3(.75,.83,.78);
+       c=mix(c,dye*(1.+.29*yarn.g),max(smoothstep(.08,.92,ink),braid));
+       shine+=.14*ink+.1*braid;
       }
      #endif
      if(id==7){
@@ -485,7 +488,7 @@ export function makeRider(lights,portrait){
   if(reach>L+M)pose[index+1].scale(tmp.set(1,(reach-L)/M,1))
  }
  let wind=-1,bankLag=0,stride=0,flutter=0
- function update(t,dt,{speed=0,bank=0,pitch=0,walk=false,heavy=false,glance=0,reach=0,curl=0,shock=0,eyeTarget,brace=0,sway=0}={},world){
+ function update(t,dt,{speed=0,bank=0,pitch=0,walk=false,heavy=false,glance=0,reach=0,curl=0,shock=0,draw=0,eyeTarget,brace=0,sway=0}={},world){
   grasp(rider,walk||heavy?0:reach,curl)
   const pace=Math.abs(speed),gait=walk?min(1,pace/4):0
   const target=walk?.025:min(1,.18+pace/83)
@@ -523,7 +526,7 @@ export function makeRider(lights,portrait){
    }else{
     const z=heavy?-.973:gripZ(s)+.196*turn
     end.set(heavy?s*.273:0,heavy?.36:shaft(z),z)
-    if(s===1&&reach)end.lerp(tmp.set(.87,1.075-.62*shock,-2.19+shock),armReach(reach))
+    if(s===1&&reach)end.lerp(tmp.set(.87-.03*draw,1.28-.49*shock-.04*draw,-2.19+shock+.38*draw),armReach(reach))
     orientPalm(pose[base+2],end,heavy?-.249:gripAngle,heavy||s<0?0:reach,snitchRadius,s)
     // Local X is the shaft. Roll the fist until the cuff lines up with
     // the incoming forearm, then solve the elbow from that wrist.
@@ -533,8 +536,11 @@ export function makeRider(lights,portrait){
     }
    }
    handHeel(end,pose[base+2],walk||heavy||s<0?0:reach,s)
-   limb(base,origin,end,.81,.816,s*.91,-.253,1)
-   if(s>0&&reach&&!walk&&!heavy)followWrist(pose[base+2],joint,end,reach)
+   const fold=s>0&&!walk&&!heavy?draw:0
+   // Drop the elbow as the Snitch comes in. The forearm carries the
+   // glove uphill without bending the wrist to present the catch.
+   limb(base,origin,end,.81,.816,s*.91,-.253-.327*fold,1-.54*fold)
+   if(s>0&&reach&&!walk&&!heavy)followWrist(pose[base+2],joint,end,reach,fold)
    origin.set(s*(walk||heavy?.251:.302),.113+bob,0)
    if(walk){
     const reach=gait*s*cos(stride)
@@ -553,7 +559,8 @@ export function makeRider(lights,portrait){
   return out.set(0,.333,0).applyMatrix4(pose[2]).applyQuaternion(root.quaternion).add(root.position)
  }
  function reflect(inLake){head.geometry=inLake?portrait.lake:portrait.geo}
- function glove(out,normal){
+ function glove(out,normal,orientation){
+  orientation?.setFromRotationMatrix(pose[10]).premultiply(root.quaternion)
   normal?.set(0,1,0).transformDirection(pose[10]).applyQuaternion(root.quaternion)
   return seat(out,pose[10],snitchRadius).applyQuaternion(root.quaternion).add(root.position)
  }
