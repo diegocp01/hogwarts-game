@@ -27,6 +27,7 @@ export function chase(scene,flight,rider,hands,world,lights){
  const s=flight.state,crew=squad(scene,lights),film=tape(),live=snapshot(),replay=snapshot()
  const V=T.Vector3,smooth=T.MathUtils.smoothstep
  const screen=new V(),target=new V(),velocity=new V(),hero=new V(),start=new V(),sample=new V(),hand=new V()
+ const gripRotation=new T.Quaternion()
  const palmNormal=new V(),focus=new V(),eye=new V(),right=new V(),forward=new V(),center=new V(-25,0,365)
  const $=id=>document.getElementById(id)
  const rivalTag=$('rival'),board=$('board'),status=$('comment'),startGame=$('join'),actions=$('result'),hud=$('hud')
@@ -44,7 +45,7 @@ export function chase(scene,flight,rider,hands,world,lights){
  }
  function reset(){
   carry=0;phase='free';competitive=false;inField=false;post=0;lastTrail=-1
-  s.lock=false;s.braking=false;s.target=s.targetVelocity=null;s.reach=s.curl=s.shock=0;s.playing=false
+  s.lock=false;s.braking=false;s.target=s.targetVelocity=null;s.reach=s.curl=s.shock=s.draw=0;s.playing=false
   sim=fixture(317,false);goal=-1
   film.clear()
  }
@@ -174,9 +175,13 @@ export function chase(scene,flight,rider,hands,world,lights){
   // Grip starts only after the rings make contact with the raised palm.
   const grab=smooth(age,0,.31),close=smooth(age,.31,.455)
   const lift=smooth(age,0,.235)
+  // As soon as the fingers have closed, absorb the remaining momentum
+  // by folding the elbow. Use the same elapsed time when replaying a catch.
+  const draw=smooth(age,.425,.865)*(competitive?1:1-smooth(age,2.15,2.5))
   const shock=give(age-.31,sim.velocity.length())
   const winner=sim.winner
   const now=phase==='result'?t:showing?frame.clock+max(0,age):t
+  frame.players[12].draw=winner===1?draw:0
   if(ageNow&&winner===1){
    const seeker=frame.players[12]
    const from=worldPoint(seeker.p,sample)
@@ -190,12 +195,13 @@ export function chase(scene,flight,rider,hands,world,lights){
   if(showing){
    rider.root.visible=true;rider.root.position.copy(frame.hero.p);rider.root.quaternion.copy(frame.hero.q)
    const reach=winner===0?T.MathUtils.lerp(frame.hero.reach,1,lift):frame.hero.reach
-   rider.update(now,dt,{...frame.hero,reach,curl:winner===0?close:0,shock:winner===0?shock:0})
+   rider.update(now,dt,{...frame.hero,reach,draw:winner===0?draw:0,curl:winner===0?close:0,shock:winner===0?shock:0})
    cinema(frame,camera,age)
   }else if(caught){
    s.reach=winner===0?max(s.reach,lift):0
    s.shock=winner===0?shock:0
    s.curl=winner===0?close:0
+   s.draw=winner===0?draw:0
    if(!competitive)s.reach*=1-smooth(age,2.15,2.5)
    if(competitive)rider.update(now,dt,s)
   }
@@ -209,9 +215,9 @@ export function chase(scene,flight,rider,hands,world,lights){
   let scale=size
   if(tucked){
    let ratio=1
-   if(winner===1)crew.glove(hand,palmNormal)
-   else if(fp)ratio=hands.ball(hand,palmNormal)
-   else rider.glove(hand,palmNormal)
+   if(winner===1)crew.glove(hand,palmNormal,gripRotation)
+   else if(fp)ratio=hands.ball(hand,palmNormal,gripRotation)
+   else rider.glove(hand,palmNormal,gripRotation)
    scale=T.MathUtils.lerp(size,ratio*snitchRadius/.78,smooth(age,0,.255))
    // Guide the last part of the flight in from the open side. Keep the
    // moving centre tangent to the palm, even in camera-space first person.
@@ -229,11 +235,15 @@ export function chase(scene,flight,rider,hands,world,lights){
   root.scale.setScalar(scale)
   // Stop spinning at the catch, and fold both fans clear of the fingers.
   const yaw=now*2.72,restYaw=Math.round(((now-max(0,age))*2.72-1.72)/tau)*tau+1.72
-  root.rotation.y=T.MathUtils.lerp(yaw,restYaw,grab)
+  // Tip the wingtips clear as the palm turns down. Do the half roll
+  // explicitly so a shortest-arc interpolation can't switch directions
+  // when the two orientations are nearly 180 degrees apart.
+  root.rotation.set(0,T.MathUtils.lerp(yaw,restYaw,grab),PI*grab,'YXZ')
+  if(tucked)root.quaternion.slerp(gripRotation,smooth(age,.20,.31))
   const fold=smooth(age,.13,.315)
   for(let i=0;i<2;i++){
-   wings[i].rotation.z=(i?1:-1)*(.13+.74*sin(now*52)*(1-fold)+.4*fold)
-   wings[i].rotation.y=(i?1:-1)*1.02*fold
+   wings[i].rotation.z=(i?1:-1)*(.13+.74*sin(now*52)*(1-fold)+.33*fold)
+   wings[i].rotation.y=(i?1:-1)*1.06*fold
    wings[i].scale.setScalar(1-.47*fold)
   }
   root.visible=pitch>0&&(!ageNow||tucked)

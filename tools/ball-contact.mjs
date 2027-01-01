@@ -59,6 +59,17 @@ function measureGlove(radius,side){
   assert.ok(thumb>.3&&pinky<-.1,'Inverted receiving hand')
   animate(mesh,1,1)
   check(true)
+  if(radius===snitchRadius){
+   // The thumb and fingertips must oppose each other across the gold
+   // shell. A tangent open hand would also pass a clearance test.
+   for(let j=0;j<5;j++){
+    const end=digits[j+1]??position.count
+    for(let i=end-12;i<end;i++){
+     assert.ok((position.getZ(i)-center.z)*(j===4?1:-1)>.055,'Digit on wrong side of Snitch')
+     assert.ok(position.getY(i)>center.y,'Digit failed to curl past Snitch equator')
+    }
+   }
+  }
  }
 }
 measureGlove(snitchRadius,-1)

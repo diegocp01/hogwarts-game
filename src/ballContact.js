@@ -20,7 +20,7 @@ export function orientPalm(matrix,center,pitch,k,radius,side=1){
  matrix.makeRotationFromQuaternion(gripping).setPosition(center)
  if(open){
   const large=radius===quaffleRadius
-  const roll=M.lerp(PI+pitch,large?-.27:.32,open)
+  const roll=M.lerp(PI+pitch,large?-.27:PI-.08,open)
   offset.set(side*heelX,heelY,heelZ).applyQuaternion(gripping).multiplyScalar(1-open).add(center)
   matrix.makeRotationFromEuler(angles.set((large?-.39:-.12)*open,M.lerp(PI/2,large?.075:.14,open),roll,'YXZ'))
   matrix.setPosition(offset.sub(localHeel(k,side).applyMatrix4(matrix)))
@@ -36,22 +36,26 @@ function localHeel(k,side=1){
 export function handHeel(out,palm,k,side=1){
  return out.copy(localHeel(k,side)).applyMatrix4(palm)
 }
-// Once the reaching arm has been solved, follow the actual forearm. A
-// little extension at the wrist presents the Snitch without folding back.
-export function followWrist(matrix,elbow,wrist,k){
+// Reach over the ball with the thumb toward the body. As the elbow
+// folds, use the solved forearm for the hand axis in both camera views.
+export function followWrist(matrix,elbow,wrist,k,draw=0,scale){
  const t=M.smoothstep(k,.22,.79)
  if(!t)return
- const d=offset.subVectors(wrist,elbow).normalize()
+ // The first-person camera stretches the arm rig but keeps an open hand
+ // at uniform scale. Aim in that same space before solving the wrist.
+ const d=offset.subVectors(wrist,elbow)
+ if(scale)d.multiply(scale)
  const yaw=Math.atan2(-d.x,-d.z),pitch=Math.atan2(d.y,Math.hypot(d.z,d.x))
- const roll=M.lerp(PI+.2,.21,openAmount(k))
- angles.set(M.clamp(pitch-.30,-.61,.74),M.clamp(yaw,-.48,1.38),roll,'YXZ')
+ const roll=M.lerp(PI+.2,PI-.08-.11*draw,openAmount(k))
+ // Roll around the forearm, keeping the metacarpals on its exact axis.
+ angles.set(pitch,yaw,roll,'YXZ')
  gripping.setFromRotationMatrix(matrix).slerp(target.setFromEuler(angles),t)
  matrix.makeRotationFromQuaternion(gripping)
  matrix.setPosition(offset.copy(wrist).sub(localHeel(k).applyQuaternion(gripping)))
 }
 const target=new Quaternion()
 export function seat(out,matrix,radius){
- return out.set(0,palmY+radius,palmZ).applyMatrix4(matrix)
+ return out.set(0,palmY(radius===quaffleRadius)+radius,palmZ).applyMatrix4(matrix)
 }
 // The hand yields in the direction of impact. Analytic critical damping
 // allows a replay to be scrubbed without integrating the spring a second time.

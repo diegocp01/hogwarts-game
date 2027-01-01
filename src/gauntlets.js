@@ -50,7 +50,7 @@ export function gauntlets(scene,camera,lights){
  rig.layers.set(5);camera.layers.enable(5);rig.frustumCulled=false;rig.visible=false
  scene.add(rig)
  const hand=new V(),elbow=new V(),wrist=new V(),arm=new V(),axis=new V(0,0,1),rotation=new T.Quaternion()
- const normal=new V(),uniform=new T.Matrix4()
+ const normal=new V(),uniform=new T.Matrix4(),gripRotation=new T.Quaternion()
  const gripPoint=new V(),offset=new V(),q=new T.Quaternion(),e=new T.Euler()
  function update(t,s,show){
   rig.visible=show&&s.first&&!s.walk&&!s.heavy
@@ -68,14 +68,15 @@ export function gauntlets(scene,camera,lights){
   offset.z+=.16*s.brace
   pose[0].makeTranslation(offset.x,offset.y,offset.z)
   for(const side of [-1,1]){
-   const right=side>0,z=right?-1.19:-1.826,k=right?reach:0
+   const right=side>0,z=right?-1.19:-1.826,k=right?reach:0,draw=right?s.draw||0:0
    hand.set(0,grip(z),z).add(offset)
-   hand.lerp(gripPoint.set(.4*width,-.17+.03*sin(5*t)-.7*(s.shock||0),-1.49+(s.shock||0)),armReach(k))
+   hand.lerp(gripPoint.set((.45-.05*draw)*width,.045+.02*sin(5*t)-.51*(s.shock||0)+.1*draw,-1.49+(s.shock||0)+.22*draw),armReach(k))
    elbow.set(side*(.97*width+.08),-.956-.041*rush+turn*.13*side,-.659+.34*armReach(k))
    if(right){
     const palm=orientPalm(pose[4],hand,pitch,k,snitchRadius)
     handHeel(wrist,palm,k)
-    followWrist(palm,elbow,wrist,k)
+    followWrist(palm,elbow,wrist,k,draw,rig.scale)
+    gripRotation.setFromRotationMatrix(palm).premultiply(rig.quaternion)
     // Counter the camera rig’s aspect correction so a sphere stays round.
     const sc=rig.scale,open=openAmount(k)
     uniform.makeScale(1+open*(sc.y/sc.x-1),1,1+open*(sc.y/sc.z-1))
@@ -94,7 +95,8 @@ export function gauntlets(scene,camera,lights){
   }
   rig.updateMatrixWorld()
  }
- return {update,ball(out,n){
+ return {update,ball(out,n,orientation){
+  orientation?.copy(gripRotation)
   n.copy(normal).transformDirection(rig.matrixWorld)
   out.copy(gripPoint).applyMatrix4(rig.matrixWorld)
   return rig.scale.y

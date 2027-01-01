@@ -18,16 +18,18 @@ try{
   const scene=new Scene(),fp=gauntlets(scene,flight.camera,{})
   const {rider}=flight
   const results=[]
-  for(const mode of ['look back','reach','first person']){
-   const first=mode==='first person',turn=mode==='look back'
+  for(const mode of ['look back','reach','first person','hold','first person hold','first person portrait hold']){
+   const first=mode.startsWith('first person'),turn=mode==='look back',hold=mode.endsWith('hold')
+   flight.camera.aspect=mode.includes('portrait')?390/844:1440/810
    const mesh=first?scene.children[0]:rider.root.children[1]
    const {part,position}=mesh.geometry.attributes,pose=mesh.material.uniforms.pose.value
    const axis=new V(),tmp=new V(),offset=new V()
    let minGap=Infinity,maxLift=0,wristAngle=0,cuffAngle=0
    for(let i=0;i<=80;i++){
-    const k=i/80,reach=turn?0:k
-    if(first)fp.update(0,{speed:81,bank:0,first:true,sway:0,brace:0,reach},true)
-    else rider.update(0,1/60,{speed:81,glance:turn?k:0,reach})
+    const k=i/80,reach=turn?0:hold?1:k
+    const motion={speed:81,reach,curl:hold?Math.min(1,k*3):0,draw:hold?Math.max(0,(k*3-1)/2):0,shock:hold?.12*(1-k):0}
+    if(first)fp.update(0,{...motion,bank:0,first:true,sway:0,brace:0},true)
+    else rider.update(0,1/60,{...motion,glance:turn?k:0})
     if(first)offset.setFromMatrixPosition(pose[0])
     for(const side of [-1,1]){
      const id=first?(side<0?3:4):(side<0?5:10)
@@ -57,10 +59,21 @@ try{
       }
      }
      else if(reach>=.8){
-      axis.set(0,0,-1).transformDirection(pose[id])
+      // The rendered palm itself must stay straight. Checking only the
+      // joint transform misses a bend modelled into the glove mesh.
+      axis.set(0,0,0)
+      for(let j=start+48;j<start+72;j++){
+       axis.add(tmp.fromBufferAttribute(position,j+96))
+       axis.sub(tmp.fromBufferAttribute(position,j))
+      }
+      axis.transformDirection(pose[id])
       if(first)tmp.set(0,0,-1).transformDirection(pose[2])
       else tmp.set(0,-1,0).transformDirection(pose[9])
       wristAngle=Math.max(wristAngle,axis.angleTo(tmp)*180/Math.PI)
+      if(hold){
+       if(tmp.set(0,1,0).transformDirection(pose[id]).y>=-.5)throw Error(mode+' palm facing up')
+       if(tmp.set(1,0,0).transformDirection(pose[id]).x>=0)throw Error(mode+' thumb facing out')
+      }
      }
     }
    }
@@ -72,7 +85,7 @@ try{
  for(const row of rows){
   assert.ok(row.minGap>=-1e-6,row.mode+' pierced the handle')
   assert.ok(row.maxLift<.002,row.mode+' lifted a supporting glove')
-  assert.ok(row.wristAngle<25,row.mode+' folded the catching wrist')
+  assert.ok(row.wristAngle<.01,row.mode+' folded the catching wrist')
   assert.ok(row.cuffAngle<30,row.mode+' bent the cuff away from the bracer')
  }
  assert.deepEqual(errors,[])

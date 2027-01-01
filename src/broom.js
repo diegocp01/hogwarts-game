@@ -55,12 +55,12 @@ export function riderRig(){
   frames[index].makeRotationFromQuaternion(q).setPosition(a)
  }
  // Fixed-length upper arm and gauntlet. Rotate each around its own pivot.
- function solve(index,side){
+ function solve(index,side,draw=0){
   d.subVectors(wrist,shoulder)
   const radius=min(d.length(),upper+lower-.001)
   d.normalize()
   wrist.copy(shoulder).addScaledVector(d,radius)
-  pole.set(.95*side,-.65,.81)
+  pole.set(.95*side,-.65+.83*draw,.81)
   pole.addScaledVector(d,-pole.dot(d)).normalize()
   const along=(upper*upper-lower*lower+radius*radius)/(2*radius)
   joint.copy(shoulder).addScaledVector(d,along).addScaledVector(pole,sqrt(max(0,upper*upper-along*along)))
@@ -85,7 +85,8 @@ export function riderRig(){
     else{
      const shock=p.shock||0
      const extended=armReach(k)
-     wrist.lerp(tmp.set(.869,1.038-shock*.63,-2.134+shock),extended)
+     const draw=p.id===12?p.draw||0:0
+     wrist.lerp(tmp.set(.869-.18*draw,1.214-shock*.5-.10*draw,-2.134+shock+.32*draw),extended)
      wrist.x+=.213*sin(extended*Math.PI)
     }
    }
@@ -97,10 +98,10 @@ export function riderRig(){
     orientPalm(hand,wrist,gripAngle,k,p.id===12?snitchRadius:quaffleRadius,side)
     handHeel(wrist,hand,k,side)
     target.copy(wrist)
-    solve(i,side)
+    solve(i,side,p.id===12&&side>0?p.draw:0)
     // If the arm is at full stretch, carry the glove along with its wrist.
     hand.setPosition(tmp.setFromMatrixPosition(hand).add(wrist).sub(target))
-    if(p.id===12&&k)followWrist(hand,joint,wrist,k)
+    if(p.id===12&&k)followWrist(hand,joint,wrist,k,p.draw)
    }
   }
   for(let j=1;j<rows;j++)frames[j].premultiply(base)

@@ -6,7 +6,7 @@ import {Vector3 as V,MathUtils as M} from '../vendor/three.module.js'
 const {sin,cos,min,max,abs,hypot,atan2}=Math
 export const hoops=[[82.5,-19],[92.5,0],[87.5,19]]
 export const launch=[112,85,0]
-const names=['Ash','Wren','Pike','Avery','Rook','Poe','Gray','Vale','Moss','Flint','Reed','Swift','Vesper']
+export const names=['Ash','Wren','Pike','Avery','Rook','Poe','Gray','Vale','Moss','Flint','Reed','Swift','Vesper']
 const turn=(a,b)=>atan2(sin(b-a),cos(b-a))
 const v=(...p)=>new V(...p)
 const orientation=(p,d,dt,ax,az)=>{

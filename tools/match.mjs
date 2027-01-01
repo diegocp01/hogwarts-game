@@ -130,6 +130,17 @@ for(let i=0;i<3600&&test.winner===-1;i++){
  for(const p of test.players)checkRig(p)
 }
 for(let i=0;i<=100;i++)checkRig({...test.rival,reach:i/100})
+for(let i=0;i<=80;i++){
+ const p={...test.rival,reach:1,curl:1,draw:i/80,shock:.12*(1-i/80)}
+ checkRig(p)
+ const frames=solve(p)
+ one.set(0,-1,0).transformDirection(frames[6])
+ two.set(0,0,-1).transformDirection(frames[7])
+ assert.ok(one.dot(two)>.999999,'Rival wrist bent during the catch')
+ one.set(0,-1,0).transformDirection(frames[0])
+ two.set(0,1,0).transformDirection(frames[7])
+ assert.ok(one.dot(two)>.65,'Rival held the Snitch from below')
+}
 const lean={...fixture(101).rival,yaw:0,v:new V(0,0,-55)}
 for(let i=0;i<60;i++)balance(lean,fixed,80,0)
 assert.ok(lean.bank<-.8,'Rightward acceleration must bank the broom to the right')
